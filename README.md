@@ -9,11 +9,12 @@ Voss, vanished. You have one year.
 
 | | | |
 |---|---|---|
-| **Mac** | [The-Last-Ranger-Mac.dmg](https://github.com/issssappppok/the-last-ranger/releases/latest/download/The-Last-Ranger-Mac.dmg) | one file for Apple and Intel chips |
+| **Mac, Apple chip** (M1 and later) | [The-Last-Ranger-Mac-Apple-Chip.zip](https://github.com/issssappppok/the-last-ranger/releases/latest/download/The-Last-Ranger-Mac-Apple-Chip.zip) | macOS 13 or newer |
+| **Mac, Intel chip** | [The-Last-Ranger-Mac-Intel.zip](https://github.com/issssappppok/the-last-ranger/releases/latest/download/The-Last-Ranger-Mac-Intel.zip) | macOS 13 or newer |
 | **Windows** | [The-Last-Ranger-Windows.exe](https://github.com/issssappppok/the-last-ranger/releases/latest/download/The-Last-Ranger-Windows.exe) | Windows 10 or 11, 64-bit |
 | **Any browser** | [the-last-ranger.html](https://github.com/issssappppok/the-last-ranger/releases/latest/download/the-last-ranger.html) | save the file, then open it in a browser window |
 
-All three are the same game. None of them needs the internet while you play.
+All of them are the same game. Which chip a Mac has stands in the Apple menu, *About This Mac*. None of them needs the internet while you play.
 
 ### The first start
 
@@ -21,7 +22,7 @@ The app is not signed with a paid certificate from Apple or Microsoft, so your c
 
 **Mac**
 
-1. Open the downloaded file and drag the ranger's tower onto *Applications*. Open the app from there.
+1. Open the downloaded file, if Safari has not done so already, and move *The Last Ranger* into *Applications*. Open it from there.
 2. macOS says that it could not verify the app. Press *Done*, not *Move to Trash*.
 3. Open *System Settings*, *Privacy & Security*, scroll down to *Security* and press *Open Anyway* next to the app's name. macOS asks
    once more, and for your password or your finger. From then on it opens like any other app.
@@ -92,7 +93,7 @@ The app is the same file in a window of its own (Electron):
 cd desktop
 npm install
 npm start          # the app, without installing it
-npm run mac        # on a Mac: out/The-Last-Ranger-Mac.dmg
+npm run mac        # on a Mac or on Linux: out/The-Last-Ranger-Mac-*.zip
 npm run win        # on Windows: out/The-Last-Ranger-Windows.exe
 npm test           # plays the app: start, full screen, save, close, open again
 ```

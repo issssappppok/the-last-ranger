@@ -10,7 +10,7 @@
   "scripts": {
     "game": "node game.mjs",
     "start": "node game.mjs && electron .",
-    "mac": "node game.mjs && electron-builder --mac --publish never",
+    "mac": "bash pack-mac.sh",
     "win": "node game.mjs && electron-builder --win --publish never",
     "test": "node test.mjs"
   },
@@ -31,20 +31,12 @@
     "mac": {
       "category": "public.app-category.adventure-games",
       "icon": "icon/mac.png",
-      "target": [{ "target": "dmg", "arch": ["universal"] }],
-      "artifactName": "The-Last-Ranger-Mac.${ext}",
+      "target": ["dir"],
       "darkModeSupport": true,
-      "identity": "-",
+      "identity": null,
       "hardenedRuntime": false,
       "gatekeeperAssess": false,
       "extendInfo": { "GCSupportsGameMode": true, "LSSupportsGameMode": true }
-    },
-    "dmg": {
-      "title": "The Last Ranger",
-      "backgroundColor": "#d9dcda",
-      "iconSize": 112,
-      "window": { "width": 560, "height": 380 },
-      "contents": [{ "x": 150, "y": 170 }, { "x": 410, "y": 170, "type": "link", "path": "/Applications" }]
     },
     "win": {
       "icon": "icon/win.png",

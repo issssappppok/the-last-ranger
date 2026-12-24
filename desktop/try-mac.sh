@@ -1,9 +1,9 @@
 #!/bin/bash
-# try-mac.sh <disk image> — installs the app as a player would, and says what macOS thinks of it. For the test machines.
+# try-mac.sh <zip> — installs the app as a player would, and says what macOS thinks of it. For the test machines.
 set -euo pipefail
-dmg="$1"; app="/Applications/The Last Ranger.app"; at="$(mktemp -d)"; pics="$(cd "$(dirname "$0")" && pwd)/out/test"; mkdir -p "$pics"
-hdiutil attach "$dmg" -mountpoint "$at" -nobrowse -readonly > /dev/null; ls "$at"; test -L "$at/Applications"
-rm -rf "$app"; ditto "$at/The Last Ranger.app" "$app"; hdiutil detach "$at" > /dev/null
+zip="$1"; app="/Applications/The Last Ranger.app"; at="$(mktemp -d)"; pics="$(cd "$(dirname "$0")" && pwd)/out/test"; mkdir -p "$pics"
+ditto -x -k "$zip" "$at"; ls "$at"
+rm -rf "$app"; ditto "$at/The Last Ranger.app" "$app"; rm -rf "$at"
 info() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Contents/Info.plist"; }
 echo "macOS $(sw_vers -productVersion) on $(uname -m); the app is version $(info CFBundleShortVersionString) for $(lipo -archs "$app/Contents/MacOS/The Last Ranger"), needs macOS $(info LSMinimumSystemVersion), $(du -sh "$app" | cut -f1 | tr -d ' ')"
 # a broken signature would make macOS call the app damaged, and from there no button leads any further
