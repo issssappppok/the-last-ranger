@@ -46,7 +46,7 @@ float gust(vec2 p){ vec2 d=uWind.xy; float a=dot(p,d)*.021-uTime*.62, b=dot(p,ve
   return .55+.29*sin(a+1.3*sin(b*1.7+uTime*.11))+.17*sin(a*2.7+b*3.1+1.7*sin(uTime*.23)); }
 float hgt(vec2 p){ vec2 q=clamp(p+1024.-.5,vec2(0.),vec2(2046.99)); ivec2 i=ivec2(q); vec2 f=q-vec2(i);
   return mix(mix(texelFetch(uHgt,i,0).r,texelFetch(uHgt,i+ivec2(1,0),0).r,f.x),mix(texelFetch(uHgt,i+ivec2(0,1),0).r,texelFetch(uHgt,i+ivec2(1,1),0).r,f.x),f.y); }
-float canopy(vec2 p){ vec2 c=texture(uCan,wuv(p)).rg; return clamp(c.x+c.y*(.18+.82*uEnv.z),0.,1.); }
+float canopy(vec2 p){ vec2 c=textureLod(uCan,wuv(p),0.).rg; return clamp(c.x+c.y*(.18+.82*uEnv.z),0.,1.); }
 `;
 
 /** Sky radiance without clouds or discs; used for ambient reflections and far fog. */
@@ -63,9 +63,9 @@ uniform highp sampler2DShadow uSh0, uSh1; uniform mat4 uShM0, uShM1;
 uniform vec4 uLP[4]; uniform vec3 uLC[4]; uniform vec4 uTrk[12]; uniform int uTrkN;
 uniform vec4 uSpP, uSpD; uniform vec3 uSpC;
 float shTap(highp sampler2DShadow m, vec3 c, float r, float rot){
-  float s=0.; for(int i=0;i<5;i++){ float a=rot+float(i)*2.39996, q=sqrt((float(i)+.5)/5.)*r; s+=texture(m,vec3(c.xy+vec2(cos(a),sin(a))*q,c.z)); } return s*.2; }
+  float s=0.; for(int i=0;i<5;i++){ float a=rot+float(i)*2.39996, q=sqrt((float(i)+.5)/5.)*r; s+=textureLod(m,vec3(c.xy+vec2(cos(a),sin(a))*q,c.z),0.); } return s*.2; }
 float keyShadow(vec3 P, vec3 N, float soft){
-  float ts=texture(uTSh,wuv(P.xz)).r; if(ts<.004) return 0.;
+  float ts=textureLod(uTSh,wuv(P.xz),0.).r; if(ts<.004) return 0.;
   float rot=6.2831*fract(ign(gl_FragCoord.xy)+uEnv2.w*.618034);
   vec3 Q=P+N*.05+uKeyDir*.04;
   vec3 c=(uShM0*vec4(Q,1.)).xyz; vec2 a=abs(c.xy-.5); float e=max(a.x,a.y);
