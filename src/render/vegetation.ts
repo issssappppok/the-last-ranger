@@ -53,13 +53,18 @@ void main(){
   float n=fract(ign(gl_FragCoord.xy)+uEnv2.w*.618034); if(n>=vI.y||n<vI.z) discard;
   /* the instance carries three things in one number: a random share, whether the bark was peeled, whether it lies felled */
   float hb=vI.w*uHm, rn=vI.x, lie=step(3.5,rn); rn-=4.*lie; float peel=step(1.5,rn); rn-=2.*peel; if(lie>.5&&hb<.32) discard;
-  float leaf; vec4 t=treeTex(vU,floor(vT.x+.5),rn,leaf); if(leaf>.5&&holes(t.a,fract(n*5.37+vP.y*3.1))) discard;
-  vec3 N=normalize(vN), c=t.rgb; float ao=vT.z, tr=leaf*.6;
+  float leaf, LL=floor(vT.x+.5), dist=distance(vP,uCam); vec2 U=vU; vec3 N=normalize(vN); if(!gl_FrontFacing&&LL<5.5) N=-N; float ao=vT.z;
+  vec3 dx=dFdx(vP),dy=dFdy(vP),r1=cross(dy,N),r2=cross(N,dx); float det=dot(dx,r1); vec2 ux=dFdx(vU),uy=dFdy(vU);
+  if(LL<5.5&&abs(det)>1e-12&&dist<45.){ /* bark is carved: the eye slides into its cracks, and they carry their own shade */
+    vec3 gu=(ux.x*r1+uy.x*r2)/det, gv=(ux.y*r1+uy.y*r2)/det; float dep=(LL<.5?.014:LL<1.5?.026:LL<3.5?.0045:LL<4.5?.012:.016)*min(1.,uHm*.12), k=smoothstep(9.,5.,dist); float sz=float(textureSize(uTree,0).x), lod=max(.5*log2(max(max(dot(ux,ux),dot(uy,uy))*sz*sz,1e-6)),0.);
+    if(uPom>.5&&k>0.){ vec3 E=(vP-uCam)/dist; vec2 st=vec2(dot(E,gu),dot(E,gv))/max(abs(dot(E,N)),.3)*dep*k; float st1=1./min(uPom,12.), h=1.,h0=1.,y=1.,q=0.; for(int i=0;i<12;i++){ if(q>=1.) break; h0=y-h; q+=st1; y=1.-q; h=textureLod(uTree,vec3(vU+st*q,LL),lod).a; if(h>=y) break; } q=max(q-st1*clamp((h-y)/max(h-y+max(h0,0.),1e-4),0.,1.),0.); U=vU+st*q; }
+    float e=exp2(lod)/sz*1.3, h=textureLod(uTree,vec3(U,LL),lod).a, hu=textureLod(uTree,vec3(U+vec2(e,0.),LL),lod).a-h, hv=textureLod(uTree,vec3(U+vec2(0.,e),LL),lod).a-h; vec3 b=(hu*gu+hv*gv)/e*dep*1.5; float bl=length(b); N=normalize(N-b*min(1.,1.6/max(bl,1e-4))); ao*=mix(1.,.3+1.*smoothstep(.05,.7,h),.85*smoothstep(45.,14.,dist)); }
+  vec4 t=treeTex(U,LL,rn,leaf); if(leaf>.5&&holes(t.a,fract(n*5.37+vP.y*3.1))) discard;
+  vec3 c=t.rgb; float tr=leaf*.6;
   if(leaf<.5&&vT.x>1.5&&vT.x<2.5){ float f=vn(vU*vec2(31.,4.6)), rb=1.-smoothstep(.45,1.55,hb+1.3*(vn(vU*vec2(8.,1.9)+3.)-.5)); c=mix(c,mix(vec3(.02,.0175,.0155),vec3(.12,.11,.096),smoothstep(.4,.8,f)),rb*.95); }
   if(leaf<.5){ float cg=1.-smoothstep(.06,.5,hb+.16*(vn(vU*vec2(13.,3.))-.5)); c=mix(c,vec3(.046,.039,.026),cg*.7); ao*=1.-.5*cg; }
   if(peel>.5&&leaf<.5){ float e=hb+.09*(vn(vU*vec2(11.,2.))-.5); c=mix(c,mix(vec3(.12,.05,.022),vec3(.27,.135,.062),vn(vU*vec2(26.,7.))),smoothstep(.7,.72,e)*smoothstep(1.52,1.5,e)); }
-  if(leaf<.5){ float h=texture(uTree,vec3(vU,floor(vT.x+.5))).r; vec3 dx=dFdx(vP),dy=dFdy(vP); float hx=dFdx(h),hy=dFdy(h); vec3 r1=cross(dy,N),r2=cross(N,dx); float det=dot(dx,r1); vec3 gd=sign(det)*(hx*r1+hy*r2); vec3 nb=abs(det)*N-gd*.05; float nl=dot(nb,nb); if(nl>1e-24) N=nb*inversesqrt(nl); /* a sliver seen edge-on has no slope at all */
-    float ms=smoothstep(.42,.9,vn(vP.xz*2.+vP.y)+.35*(-N.z)+.5*exp(-hb*.55)-.18)*exp(-hb*.18)*step(vT.x,4.5); c=mix(c,vec3(.075,.11,.028)*(.6+.8*vn(vP.xy*9.)),ms*.85); c*=1.-.35*uEnv.y; }
+  if(leaf<.5){ float ms=smoothstep(.42,.9,vn(vP.xz*2.+vP.y)+.35*(-N.z)+.5*exp(-hb*.55)-.18)*exp(-hb*.18)*step(vT.x,4.5); c=mix(c,vec3(.075,.11,.028)*(.6+.8*vn(vP.xy*9.)),ms*.85); c*=1.-.35*uEnv.y; }
   if(leaf>.5) c*=(.68+.64*vn3(vP*vec3(1.1,1.5,1.1)))*mix(1.,.6+.8*vn3(vP*vec3(3.9,4.7,3.9)),1.-smoothstep(3.6,5.4,gL));
   c=mix(c,vec3(.72,.77,.84),snowOn(vU,leaf,N,vP));
   float can=canopy(vP.xz)*(1.-smoothstep(.25,.92,vI.w)); ao*=mix(1.,.5,can);
@@ -104,12 +109,13 @@ void main(){ vec3 p=position; float d=distance(iA.xz,uCam.xz); float ri=uR*iB.w;
   vec2 q=iA.xz-uCam.xz; float k=smoothstep(.95,.15,length(q)); p.xz+=normalize(q+.001)*k*h*.45; p.y*=1.-.55*k;
   vP=p+iA.xyz; vec3 n=normal; n.xz=mat2(c,-s,s,c)*n.xz; vN=n; vU=uv; vL=vec3(uFern>.5?iB.z:iB.z,iB.y,aT.z); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); if(f*bury<=.02) gl_Position=vec4(2.,2.,2.,0.); }`;
 const UND_FS = /* glsl */`uniform sampler2DArray uPl; varying vec3 vP, vN; varying vec2 vU; varying vec3 vL; uniform vec4 uGrow;
-void main(){ float L=floor(vL.x+.5); vec4 t=texture(uPl,vec3(vU,L)); vec2 a=dFdx(vU)*512.,b=dFdy(vU)*512.; float l=.5*log2(max(max(dot(a,a),dot(b,b)),1.)); float n0=fract(ign(gl_FragCoord.xy)+uEnv2.w*.618034); if(t.a*(1.+l*.12)<mix(.4,.12+.6*n0,smoothstep(.8,2.6,l))||vU.y<.2*n0*vL.z) discard; if(uEnv.x>.05&&vP.y-hgt(vP.xz)<.02+.15*n0) discard; vec3 c=t.rgb*t.rgb;
+void main(){ float L=floor(vL.x+.5); vec4 t=texture(uPl,vec3(vU,L)); vec2 a=dFdx(vU)*512.,b=dFdy(vU)*512.; float l=.5*log2(max(max(dot(a,a),dot(b,b)),1.)); float n0=fract(ign(gl_FragCoord.xy)+uEnv2.w*.618034); if(t.a*(1.+l*.12)<mix(.4,.12+.6*n0,smoothstep(.8,2.6,l))||vU.y<(L==0.||L==3.?.4*n0*n0:.2*n0*vL.z)) discard; if(uEnv.x>.05&&vP.y-hgt(vP.xz)<.02+.15*n0) discard; vec3 c=t.rgb*t.rgb;
   // x: green-up, y: autumn colour, z: dieback
   float ever=(L==2.||L==6.||L==9.||L==10.)?1.:0.; vec3 dry=vec3(dot(c,vec3(.35,.5,.15)))*vec3(1.75,1.3,.72); vec3 fr=c*vec3(.74,.8,.56);
   if(ever<.5) c=mix(mix(c,fr,uGrow.x*(1.-uGrow.y)),dry,clamp(uGrow.y*1.15-vL.y*.25+uGrow.z+uEnv.x*1.1,0.,1.)*.92); if(L==2.) c=mix(c,vec3(.17,.04,.03)*(.6+c.g*6.),uGrow.y*smoothstep(.2,.7,vL.y)*.8);
+  /* no two tufts are the same green: some still carry last year's straw, some stand in the shade of the others */ if(L==0.||L==3.){ float h1=fract(vL.y*17.3),h2=vn(vP.xz*.23+4.); float y=dot(c,vec3(.3,.6,.1)); c=mix(vec3(y),c,.84); c*=mix(vec3(1.16,1.,.84),vec3(.86,.95,.84),smoothstep(.25,.75,h2)); c=mix(c,vec3(1.75,1.42,.86)*y,step(.72,h1)*.75*(.35+.65*smoothstep(.2,.9,vU.y))); }
   if(L==10.) c*=vec3(.62,.6,.5); c*=.62+.5*vL.y; c=mix(c,c*vec3(.86,.98,.92),fract(vL.y*7.7)); vec3 N=normalize(vN); float hh=vU.y; float s=uEnv.x*smoothstep(.35,.9,hh+.5*(vn(vP.xz*8.)-.5))*.8; c=mix(c,vec3(.72,.77,.84),s);
-  float can=canopy(vP.xz); float rt=smoothstep(0.,.5,hh); float ao=mix(1.,.5,can)*vL.z*mix(.36,1.,rt); gl_FragColor=vec4(shade(c*mix(.7,1.,rt),N,vP,mix(.95,.6,uEnv.y),.5,ao,keyShadow(vP,N,1.6)*mix(.55,1.,rt)),1.); }`;
+  float can=canopy(vP.xz); float rt=smoothstep(0.,.5,hh); float ao=mix(1.,.5,can)*vL.z*mix(uSoft>.5?.58:.36,1.,rt); gl_FragColor=vec4(shade(c*mix(uSoft>.5?.85:.7,1.,rt),N,vP,mix(.95,.6,uEnv.y),.5,ao,keyShadow(vP,N,1.6)*mix(.55,1.,rt)),1.); }`;
 
 const LOG_VS = /* glsl */`attribute vec4 aT, iA, iB; varying vec3 vP, vN; varying vec2 vU; varying vec4 vT; varying float vF; uniform vec4 uFade;
 void main(){ vec3 a=iA.xyz,b=iB.xyz,d=b-a; float l=length(d); d/=l; vec3 s=normalize(cross(d,vec3(0.,1.,0.))),u=cross(s,d); vec3 p=a+d*position.x*l+(u*position.y+s*position.z)*iA.w; vN=normalize(d*normal.x+u*normal.y+s*normal.z); vP=p; vU=vec2(uv.x,uv.y*l*.4); vT=aT; vT.w=iB.w; vF=1.-smoothstep(uFade.z,uFade.w,distance(a.xz,uCam.xz)); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); if(vF<=0.) gl_Position=vec4(2.,2.,2.,0.); }`;

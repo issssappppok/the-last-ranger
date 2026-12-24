@@ -41,7 +41,7 @@ export class Atmos {
     G.uZen.value.fromArray(zen); G.uHor.value.fromArray(hor); G.uGlow.value.fromArray(gl);
     const up = G.uAmbUp.value as THREE.Vector3, dn = G.uAmbDn.value as THREE.Vector3; up.set(zen[0] * 1.05 + hor[0] * 0.42, zen[1] * 1.05 + hor[1] * 0.42, zen[2] * 0.98 + hor[2] * 0.42);
     const b = 0.30 + 0.5 * s.snow; dn.set((up.x * b + col.x * Math.max(dir.y, 0) * 0.11) * 0.95, (up.y * b + col.y * Math.max(dir.y, 0) * 0.105) * 0.9, (up.z * b + col.z * Math.max(dir.y, 0) * 0.085) * 0.8); if (s.snow > 0) dn.addScalar((up.x + up.y) * 0.06 * s.snow);
-    this.lum = up.x * 0.25 + up.y * 0.6 + up.z * 0.15 + (col.x * 0.3 + col.y * 0.6 + col.z * 0.1) * 0.35 * Math.max(dir.y, 0.1); this.lum *= 1 + 1.35 * s.snow; this.night = smooth(-1, -9, el); this.keyLevel = (col.x + col.y + col.z) / 3;
+    this.lum = up.x * 0.25 + up.y * 0.6 + up.z * 0.15 + (col.x * 0.3 + col.y * 0.6 + col.z * 0.1) * 0.35 * Math.max(dir.y, 0.1); this.lum *= 1 + 2.3 * s.snow; this.night = smooth(-1, -9, el); this.keyLevel = (col.x + col.y + col.z) / 3;
     // fog
     const f = clamp(s.fog), dens = 0.00042 + 0.0011 * s.haze + 0.0024 * f + 0.034 * f * f * f + 0.0024 * s.rain; const fc = G.uFogCol.value as THREE.Vector3; fc.set(lerp(hor[0], zen[0], 0.28), lerp(hor[1], zen[1], 0.28), lerp(hor[2], zen[2], 0.28)).multiplyScalar(lerp(0.92, 0.78, oc) * (1 - 0.2 * f)); if (s.fire > 0) fc.lerp(new THREE.Vector3(0.34, 0.22, 0.14).multiplyScalar(0.25 + 0.75 * (1 - this.night)), 0.6 * s.fire);
     G.uFog.value.set(dens * (1 - 0.0 * inside), lerp(46, 20, f), s.waterY, 250); 
