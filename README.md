@@ -82,10 +82,10 @@ No photograph and no finished model is in it: every tree, stone and drop of ligh
 | **Displacement mapping** | ground, bark and footprints have real depth, with cracks and hollows that hide and shade each other |
 | **Fractal trees** | every bough carries smaller boughs; roots spread into the soil |
 | **Alpha masking** | needles, leaves, single blades of grass, and the hair of the animals' coats |
-| **Procedural textures** | soil, moss, stone, bark and wood, painted by the game when it starts |
+| **Procedural textures** | soil, moss, stone, bark and wood, the stones on a river bed and the many-coloured carpet of a bog, all painted by the game when it starts |
 | **Soft shadows** | sharp where a thing touches the ground, wide and soft under a crown twenty metres up |
 | **Ambient occlusion** | corners, roots and the foot of a tuft are darker, because they see less of the sky |
-| **Planar reflection** | lake and river mirror their banks |
+| **Planar reflection** | lake and river mirror their banks; look down steeply, and you see through to the stones instead |
 | **Flow map** | the river runs faster where it is deep, parts at a stone and closes again behind it |
 | **Particle system** | rain, snow, smoke, sparks, falling leaves, and dust in the sunlight |
 | **Volumetric lighting** | shafts of sun through crowns and fog, and the beam of a lamp |

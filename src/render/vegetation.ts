@@ -258,7 +258,7 @@ export class Vegetation {
     this.cross.flush(); this.fern.flush(); this.flat.flush();
   }
   private genCell(a: number, b: number): UCell {
-    const cr: number[][] = [], fe: number[][] = [], fl: number[][] = [], B = this.b, T = this.t, n = T.noise, K = Math.round(330 * this.o.density), x0 = a * UC, z0 = b * UC;
+    const cr: number[][] = [], fe: number[][] = [], fl: number[][] = [], B = this.b, T = this.t, n = T.noise, x0 = a * UC, z0 = b * UC, mid = B.idx(x0 + UC / 2, z0 + UC / 2), open = smooth(0.35, 0.7, B.splat[mid * 4 + 1] / 255) * (1 - B.forest[mid] / 255), K = Math.round(330 * (this.o.density + Math.max(0, Math.min(1.4, this.o.density * 1.45) - this.o.density) * open)); /* a meadow is nothing but its grass, so it gets more of it where the picture is set to be cheap */
     for (let k = 0; k < K; k++) {
       const x = x0 + hash2(a * 131 + k, b * 177 - k, 5) * UC, z = z0 + hash2(a * 177 - k, b * 131 + k, 6) * UC, u = hash2(a + k * 17, b - k * 29, 7), v = hash2(a - k * 31, b + k * 13, 8), q = B.idx(x, z), d = B.dyn, s = B.splat;
       const under = d[q * 4 + 2] / 255, wear = d[q * 4] / 255, gravel = d[q * 4 + 3] / 255, grass = s[q * 4 + 1] / 255, moss = s[q * 4] / 255, mud = s[q * 4 + 2] / 255, wet = B.wet[q] / 255, f = B.forest[q] / 255;

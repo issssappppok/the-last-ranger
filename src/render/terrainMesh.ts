@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HALF } from '../world/layout';
+import { BOG, HALF } from '../world/layout';
 import { HN, Terrain } from '../world/terrain';
 import { BN, Biome } from '../world/biome';
 import { FS, G, VS_FS, mat, rawMat } from './glsl';
@@ -16,6 +16,7 @@ float rel(vec2 u, vec2 L, float m, vec2 lod){ vec2 s=1.+1.15*step(5.5,L)*step(L,
 float deep(float L){ return L<.5?.045:L<1.5?.055:L<2.5?.04:L<3.5?.028:L<4.5?.045:L<6.5?.06:.035; }
 vec4 lay(vec2 u, float L, float far){ float g=step(5.5,L)*step(L,6.5); u*=1.+1.15*g; vec4 a=texture(uGnd,vec3(u*.42,L)); vec4 b=texture(uGnd,vec3(mat2(.8,-.6,.6,.8)*u*.087,L)); if(g>.5){ /* stones seen from afar must not lie in rows */ vec4 a2=texture(uGnd,vec3(mat2(.36,.93,-.93,.36)*u*.35+vec2(.31,.77),L)); a=mix(a,a2,smoothstep(.42,.58,vn(u*.21)+.25*(vn(u*1.3)-.5))*smoothstep(5.,12.,vD)); a.rgb*=.86+.26*vn(u*.13+9.); } vec4 t=mix(a,b,mix(.28,.1,g)+.5*far*(1.-.7*g)); return vec4(t.rgb*t.rgb*(1.-.5*g),mix(a.a,b.a,.3*(1.-g))); }
 vec3 nrm(vec2 u, float L){ return texture(uGndN,vec3(u*(L==6.?.903:.42),L)).xyz; }
+float swell(vec2 u){ return vn(u*.42+3.)*.5+vn(u*1.25)*.32+vn(u*3.9)*.18; }
 void main(){
   for(int i=0;i<3;i++){ vec3 q=(vP-uHole[i].xyz); if(uHole[i].w>0.&&dot(q,q)<uHole[i].w*uHole[i].w) discard; }
   vec2 u=vP.xz, w=wuv(u); vec4 nt=texture(uNrm,w); vec3 N; N.xz=nt.xy*2.-1.; N.y=sqrt(max(1.-dot(N.xz,N.xz),.02)); N=normalize(N);
@@ -23,6 +24,9 @@ void main(){
   float far=smoothstep(18.,75.,vD), n1=vn(u*.9), n2=vn(u*3.7), nb=(n1-.5)*.8+(n2-.5)*.5;
   float slope=1.-N.y; float rock=smoothstep(.2,.34,slope+nb*.09); float wear=smoothstep(.22,.7,dy.r+nb*.35); float burn=smoothstep(.12,.55,dy.g+nb*.3); float grav=smoothstep(.3,.62,dy.a+nb*.4);
   float W[8]; W[1]=smoothstep(.25,.75,sp.r+nb*.55); W[2]=smoothstep(.25,.7,sp.g+nb*.5); W[3]=smoothstep(.35,.75,sp.b+nb*.4); W[4]=smoothstep(.25,.7,sp.a*(.45+.55*(1.-uEnv.z*.5))+nb*.5);
+  // a bog is a carpet of peat moss on low swells, with bare wet peat in the hollows between them
+  float bog=smoothstep(1.12,.86,length((u-vec2(${BOG.x}.,${BOG.z}.))/vec2(${BOG.rx}.,${BOG.rz}.))+.3*(vn(u*.045)-.5)), sw=0., hol=0.; vec2 sg=vec2(0.); if(bog>0.){ float s0=swell(u), e=.12+.004*vD; sg=vec2(swell(u+vec2(e,0.)),swell(u+vec2(0.,e)))-s0; sg*=bog*smoothstep(90.,20.,vD)/e; sw=smoothstep(.34,.5,s0)*bog; hol=smoothstep(.36,.27,s0)*bog; }
+  W[1]=max(W[1]*(1.-bog),sw); W[2]*=1.-bog*(1.-.4*smoothstep(.5,.7,n1)); W[3]*=1.-.96*sw;
   W[0]=1.; W[0]*=1.-W[4]; W[0]*=1.-W[1]; W[4]*=1.-W[1]*.8; float k=1.-W[2]; W[0]*=k; W[1]*=k; W[4]*=k; k=1.-W[3]; W[0]*=k; W[1]*=k; W[2]*=k; W[4]*=k;
   k=1.-burn; W[0]*=k; W[1]*=k; W[2]*=k; W[4]*=k; W[7]=burn*(1.-W[3]*.5); k=1.-wear; W[0]*=k; W[1]*=k; W[2]*=k; W[4]*=k; W[7]*=k; W[3]=max(W[3]*k,wear);
   k=1.-grav; for(int i=0;i<8;i++) if(i!=5&&i!=6) W[i]*=k; W[6]=grav; k=1.-rock; for(int i=0;i<8;i++) if(i!=5) W[i]*=k; W[5]=rock;
@@ -43,9 +47,11 @@ void main(){
   c=mix(c,c*vec3(.56,.74,.38)+vec3(.003,.006,.0),gr*uEnv.z*(1.-uEnv.w)*(1.-.6*wear));
   // a meadow is never one colour: dry rises, damp hollows, and tufts where the drawn ones end
   { float a1=vn(u*.031+3.)*.6+vn(u*.12+11.)*.4, a2=vn(u*vec2(1.9,2.3))*.55+vn(u*vec2(4.7,5.3)+5.)*.45; vec3 g2=c*mix(vec3(.7,.78,.74),vec3(1.22,1.1,.86),smoothstep(.28,.72,a1)); g2*=1.-.42*smoothstep(.62,.36,a2)*smoothstep(6.,30.,vD)*smoothstep(260.,60.,vD); g2*=1.+.75*smoothstep(14.,46.,vD)*(1.-.6*can); /* from afar one sees the blades' lit tips, not the thatch between them */ c=mix(c,g2,gr); }
+  // peat moss: green where it is wet, ochre and wine red on the tops, redder in autumn, bleached when it dries out
+  if(sw>0.){ float f4=vn(u*4.7+1.)*.6+vn(u*11.)*.4, a=vn(u*.31+7.)*.48+vn(u*1.1+2.)*.27+f4*.25, b=vn(u*.17+31.)*.4+vn(u*.8+9.)*.3+f4*.3; vec3 pm=mix(vec3(1.5,1.72,1.2),vec3(2.35,1.8,1.3),smoothstep(.36,.66,a)); pm=mix(pm,vec3(2.05,.8,1.),smoothstep(.5,.68,b+.1*(1.-uEnv.z))); pm*=.8+.4*f4; pm=mix(pm,vec3(dot(pm,vec3(.33)))*vec3(1.6,1.25,1.3),clamp(uEnv.w*.6,0.,.75)); c=mix(c,c*pm,sw*(1.-W[2])*(1.-wear)); }
   // season: summer drought bleaches grass, winter dulls everything
   c=mix(c,vec3(dot(c,vec3(.4,.45,.15)))*vec3(1.35,1.12,.72),clamp(uEnv.w*.55+uHole[2].w*0.,0.,1.)*W[2]);
-  float wet=uEnv.y; float sh0=smoothstep(uWaterLine+.9,uWaterLine+.05,vP.y)*step(abs(u.x-330.),420.)*step(abs(u.y-560.),330.); wet=max(wet,sh0); float pud=smoothstep(.62,.8,wet*mix(.76,1.,W[3])+.36*(vn(u*.45)-.5)-hh*.35+W[3]*.18)*smoothstep(.06,.015,slope)*step(.35,uEnv.y+sh0*.5);
+  float wet=uEnv.y; float sh0=smoothstep(uWaterLine+.9,uWaterLine+.05,vP.y)*step(abs(u.x-330.),420.)*step(abs(u.y-560.),330.); wet=max(wet,sh0); float pud=smoothstep(.62,.8,wet*mix(.76,1.,W[3])+.36*(vn(u*.45)-.5)-hh*.35+W[3]*.18)*smoothstep(.06,.015,slope)*step(.35,uEnv.y+sh0*.5); { float h=hol*(1.-clamp(uEnv.w*1.3,0.,1.))*(1.-wear); wet=max(wet,h*.9); pud=max(pud,smoothstep(.55,.9,h+.25*(n2-.5))*.92); } N=normalize(N-vec3(sg.x,0.,sg.y)*.42*(1.-pud));
   c*=1.-.48*wet*(1.-.5*W[5]); float rough=mix(.97,mix(.74,.5,W[3]),wet); c=mix(c,c*.55,pud); rough=mix(rough,.09,pud); N=normalize(mix(N,vec3(0.,1.,0.),pud*.96));
   // snow lies deeper in the open, thin under spruce, trodden on paths
   float sd=uEnv.x*(1.18-.5*cn.x-.32*wear)+.34*(vn(u*.6)-.5)+.2*(n2-.5)+.12*(hh-.5)-slope*1.5; float sn=smoothstep(.3,.52,sd)*step(.01,uEnv.x)*(1.-sh0*step(uEnv2.x,.12)); if(sn>0.){ float drift=vn(u*vec2(.35,.9))*.5+vn(u*2.6)*.25; vec2 dv=driftN(u,vD)*(1.-.75*can)*(1.-.8*wear); vec3 Ns=normalize(vec3(nt.x*2.-1.-dv.x,1.,nt.y*2.-1.-dv.y)); float gl=glint(u,vP,vD); c=mix(c,vec3(.7,.75,.83)*(.9+.14*drift)+gl*2.4,sn); N=normalize(mix(N,Ns,sn)); rough=mix(rough,.82,sn); ao=mix(ao,1.,sn); }

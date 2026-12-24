@@ -43,7 +43,7 @@ float vn(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return mix(mix(h21(i),
 float vn3(vec3 p){ vec3 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }
 float fbm(vec2 p){ float s=0.,a=.5; for(int i=0;i<4;i++){ s+=a*vn(p); p=p*2.03+vec2(17.1,9.2); a*=.5; } return s; }
 /* wind-packed snow: long low drifts across the wind, small ridges riding on them, grain on top; the slope of all that */
-float drifts(vec2 p){ vec2 d=normalize(vec2(.83,.55)), q=vec2(dot(p,d),dot(p,vec2(-d.y,d.x))); q.x+=1.3*vn(q*.31); float a=vn(q*vec2(.55,.16)), r=1.-abs(vn(q*vec2(1.9,.5)+7.)*2.-1.); return a*.34+r*r*.055*smoothstep(.35,.7,a)+vn(p*5.3)*.008; }
+float drifts(vec2 p){ vec2 d=normalize(vec2(.83,.55)), q=vec2(dot(p,d),dot(p,vec2(-d.y,d.x))); q.x+=1.3*vn(q*.31); float a=vn(q*vec2(.55,.16)), c=vn(q*vec2(1.9,.5)+7.)*2.-1., r=1.06-sqrt(c*c+.014); return a*.3+r*r*.04*smoothstep(.35,.75,a)+vn(p*5.3)*.008; }
 vec2 driftN(vec2 p, float D){ float e=.05+.004*D; return (vec2(drifts(p+vec2(e,0.)),drifts(p+vec2(0.,e)))-drifts(p))/e*smoothstep(260.,30.,D); }
 float glint(vec2 p, vec3 P, float D){ vec2 i=floor(p*190.); vec2 h=h22(i); vec3 n=normalize(vec3(h.x-.5,.55,h.y-.5)); vec3 V=normalize(uCam-P); return pow(max(dot(n,normalize(V+uKeyDir)),0.),500.)*smoothstep(12.,2.,D)*step(length(fract(p*190.)-.5),.4)*smoothstep(.25,1.4,uKeyCol.g); }
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }

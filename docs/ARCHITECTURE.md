@@ -45,6 +45,11 @@ read the `Game` and send it intents. Tests drive the same `Game` through the sam
   thinner than a dot of the picture, or it would flicker.
 - Water: one mirror picture a frame at most, for the lake or for the stretch of river just ahead. The river's flow map is worked out
   from the bed and the stones in it when the valley is built.
+- The bed under the water uses the height kept in the last channel of the ground layers: high stones hide the gaps behind them, each
+  has a side to the sun, and sand and mud are levels that fill up from below, so that only the larger stones look out. The net of
+  light on the bed belongs to the sun alone; shade and cloud leave it out.
+- The bog is mixed in the ground shader: peat moss on low swells, bare wet peat between them. The simulation still sees the same bog.
+- Open meadows get more grass than the setting says on Low and Medium (`genCell`), because there is nothing else to look at there.
 - Trees: one instanced draw per species and LOD, refilled as the camera moves; cross-dissolve between LODs; far trees are
   impostors rendered from the near models at load and again when the season changes them.
 - Never multiply time by a speed that can change (wind, river flow): the picture tears after a few hours. Motion is
