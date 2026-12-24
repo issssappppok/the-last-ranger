@@ -1,8 +1,9 @@
 // node test.mjs [program] [--speed] [--tour] [--quality=high] [--log-pictures] [--switch=…] — uses the finished app the way a player does: start it, play, close it, start it again.
 // Without a program it takes the Electron of this folder. --speed measures frames, --tour photographs ten weathers and seasons; both only
 // make sense where there is a real graphics chip. Pictures and results go to out/test/, all of them once more on one sheet; --log-pictures also
-// writes that sheet into the log as text, for a look from a place that can only read logs.
-import { spawnSync } from 'node:child_process'; import { createRequire } from 'node:module'; import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { dirname, join, resolve } from 'node:path'; import { fileURLToPath } from 'node:url';
+// writes that sheet into the log as text, for a look from a place that can only read logs. A computer without any way to draw is no failure of
+// the app: then only that is tested which works without a picture, and `played` in the results says so.
+import { spawnSync } from 'node:child_process'; import { createRequire } from 'node:module'; import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { dirname, join, resolve } from 'node:path'; import { fileURLToPath } from 'node:url';
 const { _electron } = createRequire(import.meta.url)('playwright-core'), here = dirname(fileURLToPath(import.meta.url)), args = process.argv.slice(2), has = (f) => args.includes(f), extra = args.filter((a) => a.startsWith('--switch=')).map((a) => '--' + a.slice(9)), program = args.find((a) => !a.startsWith('--'));
 const OUT = join(here, 'out', 'test'); mkdirSync(OUT, { recursive: true }); const data = mkdtempSync(join(tmpdir(), 'last-ranger-')), results = [], facts = {};
 const ok = (name, good, info = '') => { results.push({ name, ok: !!good, info: String(info) }); console.log(`${good ? '  ok  ' : ' FAIL '} ${name}${info !== '' ? `  (${String(info).slice(0, 400)})` : ''}`); };
@@ -21,9 +22,9 @@ async function start() {
   const page = await app.firstWindow({ timeout: 120000 }); page.setDefaultTimeout(120000); await app.evaluate(({ app, BrowserWindow }) => { app.focus({ steal: true }); BrowserWindow.getAllWindows()[0].focus(); });
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL_CLOSE_PATH|software WebGL|Automatic fallback/.test(m.text())) errs.push(m.type() + ' ' + m.text().slice(0, 700)); }); page.on('pageerror', (e) => errs.push('page ' + (e.stack ?? e)));
   // how far the loading is. Asked by the clock, for a window that lies behind another one draws no pictures to count by
-  const way = []; for (let up = false; !up; ) {
+  const way = []; let blind = ''; for (let up = false; !up; ) {
     const s = await Promise.race([page.evaluate(() => ({ up: !!(window.APP?.g && !APP.busyLoad && !document.querySelector('#load')), at: document.querySelector('#load')?.innerText.replace(/\s+/g, ' ').trim().slice(0, 80) ?? '' })).catch(() => null), sleep(10000)]); up = !!s?.up; const at = s ? s.at : 'no answer', t = Math.round((Date.now() - t0) / 1000); if (!up && at !== way.at(-1)?.at) way.push({ t, at });
-    if (!up && (t > +(process.env.PATIENCE ?? 420) || /needs WebGL/.test(at))) { console.log('        how far it came: ' + way.map((w) => `${w.t} s ${w.at}`).join(', ')); await why(app, page); throw new Error('the game does not get as far as its first page'); } if (!up) await sleep(250);
+    if (/needs a graphics chip|needs WebGL/.test(at)) { blind = at; await why(app, page); break; } if (!up && t > +(process.env.PATIENCE ?? 420)) { console.log('        how far it came: ' + way.map((w) => `${w.t} s ${w.at}`).join(', ')); await why(app, page); throw new Error('the game does not get as far as its first page'); } if (!up) await sleep(250);
   }
   await page.evaluate(() => {
     window.G = () => APP.g; window.TIME = (h) => { const g = G(), b = g.body.save(); if (h > g.time) g.skip(h - g.time); g.body.load(b); g.body.tune = g.opts.tune; g.refresh(0); };
@@ -38,11 +39,39 @@ async function start() {
   const gone = (ms = 20000) => new Promise((r) => { const p = app.process(); if (p.exitCode !== null) return r(p.exitCode); const t = setTimeout(() => { r('still there'); p.kill('SIGKILL'); }, ms); p.once('exit', (c, s) => { clearTimeout(t); r(c ?? s); }); });
   /** Which shaders does the graphics driver remark on? Named by the pictures they use. */
   const remarks = () => ev(() => { const g = APP.R.gl.getContext(), d = g.getExtension('WEBGL_debug_shaders'); return APP.R.gl.info.programs.map((p) => { const log = (g.getProgramInfoLog(p.program) ?? '').trim(); if (!log) return null; const src = g.getShaderSource(p.fragmentShader) ?? '', hl = d?.getTranslatedShaderSource(p.fragmentShader) ?? ''; return { uses: [...new Set([...src.matchAll(/\bu[A-Z]\w*/g)].map((m) => m[0]))].filter((n) => new RegExp('(texture\\w*|texelFetch|shTap)\\(\\s*' + n + '\\b').test(src)).join(' '), size: src.length, lookups: [...new Set([...hl.matchAll(/\.(Sample\w*|Load)\(/g)].map((m) => m[1]))].join(' '), log: [...new Set(log.split('\n'))].join(' | ').slice(0, 300) }; }).filter(Boolean); });
-  return { app, page, way, ms: Date.now() - t0, click, ev, win, shot, has, until, gone, frames, remarks };
+  return { app, page, way, blind, ms: Date.now() - t0, click, ev, win, shot, has, until, gone, frames, remarks };
 }
 
+/** Rented Macs may have no graphics chip at all, and unlike Windows a Mac does not draw with the processor by itself. Which way of asking for it works here? */
+async function ways() {
+  const list = [[], ['--use-angle=swiftshader'], ['--use-gl=angle', '--use-angle=swiftshader-webgl'], ['--disable-gpu-sandbox', '--use-angle=swiftshader'], ['--in-process-gpu', '--use-angle=swiftshader'], ['--use-angle=gl']]; let found = null;
+  for (const w of list) {
+    let log = '', app; try {
+      app = await _electron.launch({ ...(program ? { executablePath: resolve(program) } : { cwd: here }), args: [...(program ? [] : ['.']), ...w, '--enable-logging=stderr'], env: { ...process.env, LAST_RANGER_TEST: data }, timeout: 60000 }); app.process().stderr?.on('data', (d) => (log += d));
+      const page = await app.firstWindow({ timeout: 60000 }), late = (p) => Promise.race([p, sleep(40000).then(() => 'no answer')]); await sleep(2500);
+      const chip = await late(page.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'), e = g?.getExtension('WEBGL_debug_renderer_info'); return g ? String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)) : ''; })), says = await late(app.evaluate(({ app }) => app.getGPUFeatureStatus().webgl));
+      console.log(`        drawing with ${w.join(' ') || 'nothing asked for'}: ${chip || 'no WebGL 2'} (${says})`); if (chip && chip !== 'no answer') found = w;
+    } catch (e) { console.log(`        drawing with ${w.join(' ')}: ${String(e).split('\n')[0].slice(0, 200)}`); }
+    if (!found) for (const l of [...new Set(log.split('\n').filter((l) => /gpu|angle|swift|vulkan|metal|egl|\bgl\b/i.test(l)).map((l) => l.replace(/^\[[^\]]*\]\s*/, '').slice(0, 260)))].slice(0, 7)) console.log('            ' + l);
+    const p = app?.process(); await Promise.race([app?.close().catch(() => {}), sleep(8000)]); if (p && p.exitCode === null) p.kill('SIGKILL'); await sleep(600); if (found) return found;
+  }
+  return null;
+}
+/** Leaves the result where the steps after this one find it. */
+const finish = (played) => {
+  ok('nothing complains in the console', !errs.length, [...new Set(errs)].slice(0, 4).join(' // ')); writeFileSync(join(OUT, 'results.json'), JSON.stringify({ played, facts, results }, null, 1)); if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `played=${played ? 'yes' : 'no'}\n`);
+  try { rmSync(data, { recursive: true, force: true }); } catch { if (existsSync(data)) console.log('        left behind: ' + data); }
+  const good = results.filter((r) => r.ok).length; console.log(`\n${good} of ${results.length} on ${facts.versions.os}${played ? '' : ', but it could not be played: this machine has nothing to draw with'}`); process.exit(good === results.length ? 0 : 1);
+};
+
 // ------------------------------------------------------------------ the first evening
-let a = await start(); facts.start = a.ms; facts.versions = await a.app.evaluate(({ app }) => ({ app: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome, os: process.platform + ' ' + process.arch + ' ' + process.getSystemVersion() }));
+if ((process.platform === 'darwin' || process.env.TRY_WAYS) && !extra.length) { const w = await ways(); if (w) extra.push(...w); else facts.blind = true; }
+let a = await start();
+if (facts.blind || a.blind) {
+  facts.versions = await a.app.evaluate(({ app }) => ({ app: app.getVersion(), os: process.platform + ' ' + process.arch + ' ' + process.getSystemVersion() })); ok('without anything to draw with, the app says what is missing', a.blind, a.blind); ok('and its window is there', await a.win((w) => w.isVisible()));
+  const end = a.gone(); await a.win((w) => { setTimeout(() => w.close(), 30); }); const how = await end; ok('closing the window ends the app', how === 0, how); finish(false);
+}
+ facts.start = a.ms; facts.versions = await a.app.evaluate(({ app }) => ({ app: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome, os: process.platform + ' ' + process.arch + ' ' + process.getSystemVersion() }));
 facts.chip = await a.ev(() => { const g = APP.R.gl.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return { name: String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)), quality: APP.quality }; });
 console.log(`        ${JSON.stringify(facts)}`); ok('the app opens on the first page of the game', await a.has('Begin the year') && await a.has('Settings'), `${(a.ms / 1000).toFixed(1)} s`); await a.shot('first_page');
 ok('it has a way out that a browser does not need', await a.has('Quit')); ok('it says that it keeps my pages', await a.ev(() => /Headphones/.test(document.querySelector('.foot')?.textContent ?? '')));
@@ -87,6 +116,4 @@ if (has('--speed') || has('--tour') || has('--log-pictures')) {
   writeFileSync(join(OUT, 'sheet.jpg'), sheet); if (has('--log-pictures')) { say('sheet.jpg', sheet); }
   end = a.gone(); await a.win((w) => { setTimeout(() => w.close(), 30); }); await end;
 }
-ok('nothing complains in the console', !errs.length, [...new Set(errs)].slice(0, 4).join(' // '));
-writeFileSync(join(OUT, 'results.json'), JSON.stringify({ facts, results }, null, 1)); try { rmSync(data, { recursive: true, force: true }); } catch { if (existsSync(data)) console.log('        left behind: ' + data); }
-const good = results.filter((r) => r.ok).length; console.log(`\n${good} of ${results.length} on ${facts.versions.os}`); process.exit(good === results.length ? 0 : 1);
+finish(true);

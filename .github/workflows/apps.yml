@@ -78,11 +78,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { on: 'macOS 26, Apple chip', runner: macos-26, app: Apple-Chip, more: '--speed --tour --log-pictures' }
-          - { on: 'macOS 15, Apple chip', runner: macos-15, app: Apple-Chip, more: '--speed --tour --log-pictures' }
-          - { on: 'macOS 15, Intel chip', runner: macos-15-intel, app: Intel, more: '--tour --quality=low --log-pictures' }
+          - { on: 'macOS 26, Apple chip', id: apple26, runner: macos-26, app: Apple-Chip, more: '--speed --tour --log-pictures' }
+          - { on: 'macOS 15, Apple chip', id: apple15, runner: macos-15, app: Apple-Chip, more: '--speed --tour --log-pictures' }
+          - { on: 'macOS 15, Intel chip', id: intel, runner: macos-15-intel, app: Intel, more: '--tour --quality=low --log-pictures' }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
+    outputs: # yes: played. no: opened, but the machine has nothing to draw with. nothing: GitHub had no such machine free
+      apple26: ${{ steps.told.outputs.apple26 }}
+      apple15: ${{ steps.told.outputs.apple15 }}
+      intel: ${{ steps.told.outputs.intel }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -94,8 +98,11 @@ jobs:
       - name: Install as a player would, and look at the signature
         run: bash desktop/try-mac.sh desktop/out/The-Last-Ranger-Mac-${{ matrix.app }}.zip
       - name: Play
+        id: play
         working-directory: desktop
         run: node test.mjs "/Applications/The Last Ranger.app/Contents/MacOS/The Last Ranger" ${{ matrix.more }}
+      - id: told
+        run: echo "${{ matrix.id }}=${{ steps.play.outputs.played }}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: 'pictures-${{ matrix.runner }}', path: desktop/out/test }
@@ -153,7 +160,7 @@ jobs:
 
   release:
     name: Release
-    # a failure anywhere stops it. Only the Macs may be missing, when GitHub had none free; the release then says so
+    # a failure anywhere stops it. Only the Macs may be missing, when GitHub had none free, or without a graphics chip; the release then says so
     if: >-
       always() && github.ref_type == 'tag' && needs.game.result == 'success' && needs.rules.result == 'success' && needs.mac.result == 'success'
       && needs.windows.result == 'success' && needs.play-windows.result == 'success' && needs.play-mac.result != 'failure'
@@ -168,12 +175,16 @@ jobs:
       - name: The files, under names that stay the same
         env:
           GH_TOKEN: ${{ github.token }}
-          MAC: ${{ needs.play-mac.result }}
+          APPLE: ${{ needs.play-mac.outputs.apple26 }}${{ needs.play-mac.outputs.apple15 }}
+          INTEL: ${{ needs.play-mac.outputs.intel }}
         run: |
           mkdir out; mv got/game/index.html out/the-last-ranger.html; mv got/app-mac/*.zip got/app-windows/*.exe out/; (cd out && sha256sum * | tee ../sums.txt)
-          if [ "$MAC" = success ]; then t='The Mac and Windows apps were installed and played by a test on real machines before they were put here.'
-          else t='The Windows app was installed and played by a test on real machines before it was put here. **The test on real Macs is missing or incomplete**, because GitHub had no free machine: the Mac app may not start. The browser file is the same game.'; fi
-          { cat desktop/release.md; echo; echo "$t"; echo; echo '```'; cat sums.txt; echo '```'; } > notes.md
+          { echo 'Before these files were put here, a test used them on real machines the way a player would: install, start, play, close, open again.'; echo
+            echo '- **Windows**: played.'
+            case "$APPLE" in *yes*) echo '- **Mac with an Apple chip**: played.';; *no*) echo '- **Mac with an Apple chip**: it opens. Playing could not be tried, that machine has no graphics chip.';; *) echo '- **Mac with an Apple chip**: not tried, GitHub had no such Mac free. If the app does not start, the browser file is the same game.';; esac
+            case "$INTEL" in *yes*) echo '- **Mac with an Intel chip**: played.';; *no*) echo '- **Mac with an Intel chip**: it opens. Playing could not be tried, that machine has no graphics chip.';; *) echo '- **Mac with an Intel chip**: not tried, GitHub had no such Mac free. If the app does not start, the browser file is the same game.';; esac
+          } > tried.md
+          { cat desktop/release.md; echo; cat tried.md; echo; echo '```'; cat sums.txt; echo '```'; } > notes.md
           # a release made by hand on GitHub brings the tag with it and waits here for its files
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" out/* --clobber
