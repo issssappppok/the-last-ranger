@@ -16,6 +16,8 @@ Voss, vanished. You have one year.
 
 All of them are the same game. Which chip a Mac has stands in the Apple menu, *About This Mac*. None of them needs the internet while you play.
 
+**The Mac app has not been tried on a real Mac yet.** Should it not start, the browser file is the way to play.
+
 ### The first start
 
 The app is not signed with a paid certificate from Apple or Microsoft, so your computer asks once whether you mean it.
