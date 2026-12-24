@@ -174,4 +174,10 @@ jobs:
           if [ "$MAC" = success ]; then t='The Mac and Windows apps were installed and played by a test on real machines before they were put here.'
           else t='The Windows app was installed and played by a test on real machines before it was put here. **The test on real Macs is missing or incomplete**, because GitHub had no free machine: the Mac app may not start. The browser file is the same game.'; fi
           { cat desktop/release.md; echo; echo "$t"; echo; echo '```'; cat sums.txt; echo '```'; } > notes.md
-          gh release create "$GITHUB_REF_NAME" out/* --title "The Last Ranger ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag
+          # a release made by hand on GitHub brings the tag with it and waits here for its files
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" out/* --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "The Last Ranger ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" out/* --title "The Last Ranger ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag
+          fi
