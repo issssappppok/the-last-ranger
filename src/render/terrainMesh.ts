@@ -14,7 +14,7 @@ const FSH = TRI + /* glsl */`varying vec3 vP; varying float vD; uniform vec4 uHo
 /* relief of the two layers that count most here: 1 is the top, 0 the deepest crack */
 float rel(vec2 u, vec2 L, float m, vec2 lod){ vec2 s=1.+1.15*step(5.5,L)*step(L,vec2(6.5)); return mix(textureLod(uGnd,vec3(u*s.x*.42,L.x),lod.x).a,textureLod(uGnd,vec3(u*s.y*.42,L.y),lod.y).a,m); }
 float deep(float L){ return L<.5?.045:L<1.5?.055:L<2.5?.04:L<3.5?.028:L<4.5?.045:L<6.5?.06:.035; }
-vec4 lay(vec2 u, float L, float far){ float g=step(5.5,L)*step(L,6.5); u*=1.+1.15*g; vec4 a=texture(uGnd,vec3(u*.42,L)); vec4 b=texture(uGnd,vec3(mat2(.8,-.6,.6,.8)*u*.087,L)); if(g>.5){ /* stones seen from afar must not lie in rows */ vec4 a2=texture(uGnd,vec3(mat2(.36,.93,-.93,.36)*u*.35+vec2(.31,.77),L)); a=mix(a,a2,smoothstep(.42,.58,vn(u*.21)+.25*(vn(u*1.3)-.5))*smoothstep(5.,12.,vD)); a.rgb*=.86+.26*vn(u*.13+9.); } vec4 t=mix(a,b,mix(.28,.1,g)+.5*far*(1.-.7*g)); return vec4(t.rgb*t.rgb*(1.-.36*g),mix(a.a,b.a,.3*(1.-g))); }
+vec4 lay(vec2 u, float L, float far){ float g=step(5.5,L)*step(L,6.5); u*=1.+1.15*g; vec4 a=texture(uGnd,vec3(u*.42,L)); vec4 b=texture(uGnd,vec3(mat2(.8,-.6,.6,.8)*u*.087,L)); if(g>.5){ /* stones seen from afar must not lie in rows */ vec4 a2=texture(uGnd,vec3(mat2(.36,.93,-.93,.36)*u*.35+vec2(.31,.77),L)); a=mix(a,a2,smoothstep(.42,.58,vn(u*.21)+.25*(vn(u*1.3)-.5))*smoothstep(5.,12.,vD)); a.rgb*=.86+.26*vn(u*.13+9.); } vec4 t=mix(a,b,mix(.28,.1,g)+.5*far*(1.-.7*g)); return vec4(t.rgb*t.rgb*(1.-.5*g),mix(a.a,b.a,.3*(1.-g))); }
 vec3 nrm(vec2 u, float L){ return texture(uGndN,vec3(u*(L==6.?.903:.42),L)).xyz; }
 void main(){
   for(int i=0;i<3;i++){ vec3 q=(vP-uHole[i].xyz); if(uHole[i].w>0.&&dot(q,q)<uHole[i].w*uHole[i].w) discard; }
@@ -27,9 +27,9 @@ void main(){
   k=1.-burn; W[0]*=k; W[1]*=k; W[2]*=k; W[4]*=k; W[7]=burn*(1.-W[3]*.5); k=1.-wear; W[0]*=k; W[1]*=k; W[2]*=k; W[4]*=k; W[7]*=k; W[3]=max(W[3]*k,wear);
   k=1.-grav; for(int i=0;i<8;i++) if(i!=5&&i!=6) W[i]*=k; W[6]=grav; k=1.-rock; for(int i=0;i<8;i++) if(i!=5) W[i]*=k; W[5]=rock;
   // near the eye the ground has real depth: the line of sight is followed down into it, then the sun's ray back up
-  float dug=1.; { float k=smoothstep(13.,7.,vD)*(1.-smoothstep(.05,.5,uEnv.x))*(1.-smoothstep(.3,.8,W[5])); if(uPom>.5&&k>0.){
+  float dug=1.; vec2 gx=dFdx(u),gy=dFdy(u); { float k=smoothstep(13.,7.,vD)*(1.-smoothstep(.05,.5,uEnv.x))*(1.-smoothstep(.3,.8,W[5])); if(uPom>.5&&k>0.){
     vec2 L=vec2(0.); float a=-1.,b=-1.; for(int i=0;i<8;i++) if(i!=5){ if(W[i]>a){ b=a; L.y=L.x; a=W[i]; L.x=float(i); } else if(W[i]>b){ b=W[i]; L.y=float(i); } } float m=clamp(b,0.,1.)/max(a+max(b,0.),1e-3);
-    vec2 gx=dFdx(u),gy=dFdy(u); float q=.5*log2(max(max(dot(gx,gx),dot(gy,gy)),1e-9))+log2(float(textureSize(uGnd,0).x)*.42); vec2 lod=max(vec2(q)+1.1*step(5.5,L)*step(L,vec2(6.5)),0.);
+    float q=.5*log2(max(max(dot(gx,gx),dot(gy,gy)),1e-9))+log2(float(textureSize(uGnd,0).x)*.42); vec2 lod=max(vec2(q)+1.1*step(5.5,L)*step(L,vec2(6.5)),0.);
     float am=mix(deep(L.x),deep(L.y),m)*k; vec3 E=(vP-uCam)/vD; vec2 st=(E.xz+N.xz*max(-dot(E,N),0.))/max(-dot(E,N),.16)*am; float n=uPom, dz=1./n, h=1., t=0., h0=1., y=1.; float j=.35*fract(ign(gl_FragCoord.xy)+uEnv2.w*.618034);
     for(int i=0;i<26;i++){ if(float(i)>=n) break; h0=y-h; t=(float(i)+1.-j)*dz; y=1.-t; h=rel(u+st*t,L,m,lod); if(h>=y) break; }
     float f=clamp((h-y)/max(h-y+max(h0,0.),1e-4),0.,1.); t=max(t-dz*f,0.); u+=st*t; float top=1.-t; vec2 sd=uKeyDir.xz/max(uKeyDir.y,.3)*am; float s=0.; for(int i=1;i<=5;i++){ float z=float(i)*.12; s=max(s,(rel(u+sd*z,L,m,lod)-top-z)*(1.15-z)); } dug=1.-.85*k*smoothstep(.0,.22,s); } }
@@ -42,13 +42,13 @@ void main(){
   c/=sum; dn/=sum; ao/=sum; hh/=sum; { float k=smoothstep(26.,6.,vD); ao*=mix(1.,.45+.65*smoothstep(.05,.6,hh),k*step(.5,uPom)); u=vP.xz; } dn*=1.-far*.75; N=normalize(N+vec3(dn.x,0.,dn.y)*mix(.9,.2,gr));
   c=mix(c,c*vec3(.56,.74,.38)+vec3(.003,.006,.0),gr*uEnv.z*(1.-uEnv.w)*(1.-.6*wear));
   // a meadow is never one colour: dry rises, damp hollows, and tufts where the drawn ones end
-  { float a1=vn(u*.031+3.)*.6+vn(u*.12+11.)*.4, a2=vn(u*vec2(1.9,2.3))*.55+vn(u*vec2(4.7,5.3)+5.)*.45; vec3 g2=c*mix(vec3(.7,.78,.74),vec3(1.22,1.1,.86),smoothstep(.28,.72,a1)); g2*=1.-.42*smoothstep(.62,.36,a2)*smoothstep(6.,30.,vD)*smoothstep(260.,60.,vD); c=mix(c,g2,gr); }
+  { float a1=vn(u*.031+3.)*.6+vn(u*.12+11.)*.4, a2=vn(u*vec2(1.9,2.3))*.55+vn(u*vec2(4.7,5.3)+5.)*.45; vec3 g2=c*mix(vec3(.7,.78,.74),vec3(1.22,1.1,.86),smoothstep(.28,.72,a1)); g2*=1.-.42*smoothstep(.62,.36,a2)*smoothstep(6.,30.,vD)*smoothstep(260.,60.,vD); g2*=1.+.75*smoothstep(14.,46.,vD)*(1.-.6*can); /* from afar one sees the blades' lit tips, not the thatch between them */ c=mix(c,g2,gr); }
   // season: summer drought bleaches grass, winter dulls everything
   c=mix(c,vec3(dot(c,vec3(.4,.45,.15)))*vec3(1.35,1.12,.72),clamp(uEnv.w*.55+uHole[2].w*0.,0.,1.)*W[2]);
   float wet=uEnv.y; float sh0=smoothstep(uWaterLine+.9,uWaterLine+.05,vP.y)*step(abs(u.x-330.),420.)*step(abs(u.y-560.),330.); wet=max(wet,sh0); float pud=smoothstep(.62,.8,wet*mix(.76,1.,W[3])+.36*(vn(u*.45)-.5)-hh*.35+W[3]*.18)*smoothstep(.06,.015,slope)*step(.35,uEnv.y+sh0*.5);
   c*=1.-.48*wet*(1.-.5*W[5]); float rough=mix(.97,mix(.74,.5,W[3]),wet); c=mix(c,c*.55,pud); rough=mix(rough,.09,pud); N=normalize(mix(N,vec3(0.,1.,0.),pud*.96));
   // snow lies deeper in the open, thin under spruce, trodden on paths
-  float sd=uEnv.x*(1.18-.5*cn.x-.32*wear)+.34*(vn(u*.6)-.5)+.2*(n2-.5)+.12*(hh-.5)-slope*1.5; float sn=smoothstep(.3,.52,sd)*step(.01,uEnv.x)*(1.-sh0*step(uEnv2.x,.12)); if(sn>0.){ float drift=vn(u*vec2(.35,.9))*.5+vn(u*2.6)*.25; vec2 dv=driftN(u,vD)*(1.-.75*can)*(1.-.8*wear); vec3 Ns=normalize(vec3(nt.x*2.-1.-dv.x,1.,nt.y*2.-1.-dv.y)); float gl=glint(u,vP,vD); c=mix(c,vec3(.7,.75,.83)*(.9+.14*drift)+gl*9.,sn); N=normalize(mix(N,Ns,sn)); rough=mix(rough,.82,sn); ao=mix(ao,1.,sn); }
+  float sd=uEnv.x*(1.18-.5*cn.x-.32*wear)+.34*(vn(u*.6)-.5)+.2*(n2-.5)+.12*(hh-.5)-slope*1.5; float sn=smoothstep(.3,.52,sd)*step(.01,uEnv.x)*(1.-sh0*step(uEnv2.x,.12)); if(sn>0.){ float drift=vn(u*vec2(.35,.9))*.5+vn(u*2.6)*.25; vec2 dv=driftN(u,vD)*(1.-.75*can)*(1.-.8*wear); vec3 Ns=normalize(vec3(nt.x*2.-1.-dv.x,1.,nt.y*2.-1.-dv.y)); float gl=glint(u,vP,vD); c=mix(c,vec3(.7,.75,.83)*(.9+.14*drift)+gl*2.4,sn); N=normalize(mix(N,Ns,sn)); rough=mix(rough,.82,sn); ao=mix(ao,1.,sn); }
   if(uEnv2.y>.01) c=mix(c,vec3(.62,.68,.74),uEnv2.y*.38*smoothstep(.45,.75,hh+n2*.3)*(1.-can*.7)*(1.-sn));
   float A=ao*mix(1.,.5,can)*nt.z; gl_FragColor=vec4(shade(c,N,vP,rough,0.,A,keyShadow(vP,vec3(0.,1.,0.),1.)*mix(dug,1.,sn)),1.);
 }`;
@@ -81,9 +81,9 @@ export class TerrainMesh {
     if (this.b.dirtyRows && this.dynVer !== this.b.dynVersion) { const [a, c] = this.b.dirtyRows; this.dyn.clearUpdateRanges(); if (c - a < 200) for (let j = a; j <= c; j++) this.dyn.addUpdateRange(j * BN * 4, BN * 4); this.dyn.needsUpdate = true; this.b.dirtyRows = null; this.dynVer = this.b.dynVersion; }
   }
   private node(l: number, i: number, j: number, c: THREE.Vector3) {
-    // below 32 m the squares go on halving near the eye, down to one corner every 25 cm
+    // below 32 m the squares go on halving near the eye, down to one corner every 50 cm, on High and Ultra every 25
     const s = 32 * 2 ** l, m = Math.max(l, 0), n = 64 >> m, x = -HALF + i * s, z = -HALF + j * s, k = ((l < 0 ? j >> -l : j) * n + (l < 0 ? i >> -l : i)) * 2, lo = this.mm[m][k], hi = this.mm[m][k + 1]; this.box.min.set(x, lo, z); this.box.max.set(x + s, hi, z + s); if (!this.frustum.intersectsBox(this.box)) return;
-    if (l > (G.uPom.value > 0 ? -2 : 0) && this.box.distanceToPoint(c) < this.uR0.value * Math.pow(2, l - 1)) { for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) this.node(l - 1, i * 2 + a, j * 2 + b, c); return; }
+    if (l > (G.uPom.value > 9 ? -2 : G.uPom.value > 0 ? -1 : 0) && this.box.distanceToPoint(c) < this.uR0.value * Math.pow(2, l - 1)) { for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) this.node(l - 1, i * 2 + a, j * 2 + b, c); return; }
     if (this.n >= 400) return; const o = this.n++ * 4, A = this.att.array as Float32Array; A[o] = x; A[o + 1] = z; A[o + 2] = s; A[o + 3] = l;
   }
 }

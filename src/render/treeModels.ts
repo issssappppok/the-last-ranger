@@ -51,7 +51,7 @@ function limb(g: Geo, r: Rng, x: number, y: number, z: number, a: number, pitch:
 }
 
 /** Both levels of detail grow from the same random numbers, so a tree keeps its shape when it changes level. */
-export function buildTree(v: TreeVar, lod: 0 | 1): Geo {
+export function buildTree(v: TreeVar, lod: 0 | 1, /** boughs that carry boughs: twice the picture for twice the work */ fine = true): Geo {
   const g = new Geo(), r = new Rng(v.seed), S = SPECIES[v.sp], H = S.h, hi = lod === 0;
   switch (v.sp) {
     case Sp.Spruce: case Sp.Young: {
@@ -61,7 +61,7 @@ export function buildTree(v: TreeVar, lod: 0 | 1): Geo {
         const t = clamp((k + r.range(-0.35, 0.35)) / n), y = y0 + (H - y0) * Math.pow(t, 0.92), [cx, cz] = at(y);
         let R = crown * Math.pow(1 - t, 0.78) * r.range(0.7, 1.12) * (t < 0.14 ? 0.7 + t * 2.1 : 1) + (young ? 0.12 : 0.3 + 0.14 * Math.sin(3.1 * t)); if (!young && Math.abs(t - gap * 0.6) < 0.045) R *= 0.7;
         const m = t > 0.88 ? 4 : 5, a0 = r.range(0, 6.28), pitch = lerp(-0.3, 0.5, Math.pow(t, 1.7)), sag = lerp(0.34, 0.02, t), show = hi || k % 2 === 0 || t > 0.86;
-        for (let b = 0; b < m; b++) { const L = R * r.range(0.78, 1.18), a = a0 + b / m * 6.283 + r.range(-0.28, 0.28), dy = r.range(-0.36, 0.36) * (young ? 0.2 : 1), dp = r.range(-0.14, 0.14) + (t > 0.55 ? r.range(-0.2, 0.3) * (t - 0.55) * 2 : 0); if (show) bough(g, cx, y + dy, cz, a, pitch + dp, L * (hi ? 1 : 1.04), L * (hi ? 0.68 : 0.88) * (1 - 0.2 * t), hi && !young && t < 0.8 ? 2 : 1, sag, TL.spruce, 0.6 + 0.4 * t, y, Math.max(L * 0.34 * (1 - 0.4 * t), (H - y0) / n * (t > 0.95 ? 0.7 : 1.15)) * (hi ? 1 : 1.45), hi ? (young ? 3 : t < 0.72 ? 4 : 3) : 0); }
+        for (let b = 0; b < m; b++) { const L = R * r.range(0.78, 1.18), a = a0 + b / m * 6.283 + r.range(-0.28, 0.28), dy = r.range(-0.36, 0.36) * (young ? 0.2 : 1), dp = r.range(-0.14, 0.14) + (t > 0.55 ? r.range(-0.2, 0.3) * (t - 0.55) * 2 : 0); if (show) bough(g, cx, y + dy, cz, a, pitch + dp, L * (hi ? 1 : 1.04), L * (hi ? 0.68 : 0.88) * (1 - 0.2 * t), hi && !young && t < 0.8 ? 2 : 1, sag, TL.spruce, 0.6 + 0.4 * t, y, Math.max(L * 0.34 * (1 - 0.4 * t), (H - y0) / n * (t > 0.95 ? 0.7 : 1.15)) * (hi ? 1 : 1.45), hi && fine ? (young ? 3 : t < 0.72 ? 4 : 3) : 0); }
       }
       if (hi && !young) for (let k = 0; k < 12; k++) { const y = r.range(1.6, y0 + 1), a = r.range(0, 6.28), [cx, cz] = at(y); bough(g, cx, y, cz, a, r.range(-0.4, -0.05), r.range(0.7, 1.9), r.range(0.5, 1.1), 1, 0.16, TL.twig, 0.85, y); }
       const [tx, tz] = at(H); for (let b = 0; b < 3; b++) bough(g, tx, H - (young ? 0.35 : 0.9), tz, b * 2.09, 1.32, young ? 0.5 : 1.35, young ? 0.22 : 0.46, 1, 0, TL.spruce, 1, H); break;

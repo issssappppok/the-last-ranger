@@ -7,7 +7,7 @@ import { Gait, QUAD, poseQuad } from './beasts';
 import { LOOKS, poseRaven, posePerson, personGeo, ravenGeo } from './folk';
 import { Actor, C3, Hide, K, joint } from './skin';
 
-const KIND = ['deer', 'wolf', 'bear', 'fox', 'hare', 'raven'], RANGE = [380, 420, 460, 200, 110, 300], RAD = [0.6, 0.4, 0.8, 0.25, 0.15, 0.1];
+const KIND = ['deer', 'wolf', 'bear', 'fox', 'hare', 'raven'], RANGE = [380, 420, 460, 200, 110, 300], /** length of hair in metres */ HAIR: Record<string, number> = { deer: 0.017, stag: 0.02, antler: 0.02, wolf: 0.038, dog: 0.03, bear: 0.05, fox: 0.034, hare: 0.017 }, RAD = [0.6, 0.4, 0.8, 0.25, 0.15, 0.1];
 /** Ribs, a spine and a skull; what is left when everybody has eaten. */
 function bonesGeo(): THREE.BufferGeometry {
   const h = new Hide(), c: C3 = [0.5, 0.46, 0.37], d: C3 = [0.34, 0.24, 0.16], tube = (l: number[][], r: number, r1 = r) => h.loft(l.map((p, i) => ({ p, rx: lerp(r, r1, i / (l.length - 1)), ry: lerp(r, r1, i / (l.length - 1)), top: c, bot: d, k: K.Horn })), 5); tube([[0, 0.1, 0.62], [0.02, 0.13, 0.3], [0, 0.14, -0.1], [0.03, 0.11, -0.45], [0.14, 0.06, -0.72]], 0.026, 0.02);
@@ -21,7 +21,7 @@ export class Herd {
   private geo(k: string) { return (this.geos[k] ??= QUAD[k] ? QUAD[k].geo({}) : k === 'raven' ? ravenGeo() : k === 'bones' ? bonesGeo() : personGeo(LOOKS[k])); }
   /** Builds everything ahead of time so that nothing stutters on first sight. */
   warm() { for (const k of [...Object.keys(QUAD), 'raven', 'bones', ...Object.keys(LOOKS)]) if (k !== 'dog') this.geo(k); }
-  private actor(id: string, kind: string): Actor { let a = this.live.get(id); if (a && a.kind !== kind) { this.drop(id); a = undefined; } if (!a) { a = this.free[kind]?.pop(); if (!a) { a = new Actor(this.geo(kind), kind === 'hare' ? 2.2 : kind === 'bear' ? 0.75 : 1); a.kind = kind; this.group.add(a.mesh); this.shadow.add(a.shadow); } a.s = {}; this.live.set(id, a); } a.seen = this.stamp; a.show(true); return a; }
+  private actor(id: string, kind: string): Actor { let a = this.live.get(id); if (a && a.kind !== kind) { this.drop(id); a = undefined; } if (!a) { a = this.free[kind]?.pop(); if (!a) { a = new Actor(this.geo(kind), kind === 'hare' ? 2.2 : kind === 'bear' ? 0.75 : 1, HAIR[kind] ?? 0); a.kind = kind; this.group.add(a.mesh); if (a.coat) this.group.add(a.coat); this.shadow.add(a.shadow); } a.s = {}; this.live.set(id, a); } a.seen = this.stamp; a.show(true); return a; }
   private drop(id: string) { const a = this.live.get(id); if (!a) return; a.show(false); (this.free[a.kind] ??= []).push(a); this.live.delete(id); }
   update(cam: THREE.PerspectiveCamera, dt: number) {
     const g = this.g, F = g.fauna; this.stamp++; this.t += dt; this.eyes.length = 0; this.drawn = 0; const c = cam.position, f = new THREE.Vector3(); cam.getWorldDirection(f); const spot = G.uSpP.value.w > 0, lan = G.uLP.value[0].w > 0, H = g.w.terrain, deep = g.wx.snow * 0.55;
@@ -31,7 +31,7 @@ export class Herd {
     for (const p of g.story.people.list) if (p.here && !p.hidden) { const d = Math.hypot(p.x - c.x, p.z - c.z); if (d < 420) this.person(p, d, dt); }
     for (const [id, a] of this.live) if (a.seen !== this.stamp) this.drop(id);
   }
-  private common(a: Actor, d: number) { this.drawn++; const w = this.g.wx; a.fx.x = clamp(w.snowing ? 0.5 : 0); a.fx.z = 1; a.shadow.visible = d < 90; }
+  private common(a: Actor, d: number) { this.drawn++; const w = this.g.wx; a.fx.x = clamp(w.snowing ? 0.5 : 0); a.fx.z = 1; a.shadow.visible = d < 90; if (a.coat) a.comb(d, G.uPom.value > 0 ? Math.round(G.uPom.value * 0.7) + 2 : 0); }
   private quad(q: Animal, d: number, dt: number, H: { height(x: number, z: number): number }, deep: number) {
     const g = this.g, stag = q.k === Kd.Deer && q.sex === 'm' && g.time / 24 - q.born > 60, day = g.day, kind = q.k === Kd.Deer ? (stag ? (day > 14 && day < 57 ? 'antler' : 'stag') : 'deer') : KIND[q.k], a = this.actor('a' + q.id, kind), s = a.s, first = s.ph === undefined; if (first) { s.ph = q.phase; s.gz = q.pose === 'graze' ? 1 : 0; s.li = q.pose === 'lie' ? 1 : 0; s.up = 0; s.cr = 0; s.al = 0; s.p = 0; s.r = 0; s.v = q.v; s.y = q.y; }
     s.v = damp(s.v, q.v, 9, dt); const Q = QUAD[kind]; s.ph += s.v * dt / (Q.stride * lerp(1, 2.9, smooth(1.6, 9, s.v)) * q.size); const T = (k: string, on: boolean, r: number) => { s[k] = damp(s[k], on ? 1 : 0, r, dt); }; T('gz', q.pose === 'graze' && s.v < 1, 2.4); T('li', q.pose === 'lie' && s.v < 0.6, 1.8); T('up', q.pose === 'up', 2.6); T('cr', q.pose === 'crouch', 4); T('al', q.aware > 0.35 || q.st === 'alert' || Math.abs(q.look) > 0.1, 4);

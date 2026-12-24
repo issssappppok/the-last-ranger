@@ -45,7 +45,7 @@ float fbm(vec2 p){ float s=0.,a=.5; for(int i=0;i<4;i++){ s+=a*vn(p); p=p*2.03+v
 /* wind-packed snow: long low drifts across the wind, small ridges riding on them, grain on top; the slope of all that */
 float drifts(vec2 p){ vec2 d=normalize(vec2(.83,.55)), q=vec2(dot(p,d),dot(p,vec2(-d.y,d.x))); q.x+=1.3*vn(q*.31); float a=vn(q*vec2(.55,.16)), r=1.-abs(vn(q*vec2(1.9,.5)+7.)*2.-1.); return a*.34+r*r*.055*smoothstep(.35,.7,a)+vn(p*5.3)*.008; }
 vec2 driftN(vec2 p, float D){ float e=.05+.004*D; return (vec2(drifts(p+vec2(e,0.)),drifts(p+vec2(0.,e)))-drifts(p))/e*smoothstep(260.,30.,D); }
-float glint(vec2 p, vec3 P, float D){ vec2 i=floor(p*190.); vec2 h=h22(i); vec3 n=normalize(vec3(h.x-.5,.55,h.y-.5)); vec3 V=normalize(uCam-P); return pow(max(dot(n,normalize(V+uKeyDir)),0.),500.)*smoothstep(12.,2.,D)*step(length(fract(p*190.)-.5),.4); }
+float glint(vec2 p, vec3 P, float D){ vec2 i=floor(p*190.); vec2 h=h22(i); vec3 n=normalize(vec3(h.x-.5,.55,h.y-.5)); vec3 V=normalize(uCam-P); return pow(max(dot(n,normalize(V+uKeyDir)),0.),500.)*smoothstep(12.,2.,D)*step(length(fract(p*190.)-.5),.4)*smoothstep(.25,1.4,uKeyCol.g); }
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
 float gust(vec2 p){ vec2 d=uWind.xy; float a=dot(p,d)*.021-uTime*.62, b=dot(p,vec2(-d.y,d.x))*.013;
   return .55+.29*sin(a+1.3*sin(b*1.7+uTime*.11))+.17*sin(a*2.7+b*3.1+1.7*sin(uTime*.23)); }
@@ -113,10 +113,10 @@ vec3 winLight(vec3 P, vec3 N){ vec3 s=vec3(0.); for(int i=0;i<4;i++){ if(uWin[i]
 /** One lighting model for the whole world. alb linear, tr = translucency, ao = ambient visibility. */
 vec3 shade(vec3 alb, vec3 N, vec3 P, float rough, float tr, float ao, float sh){
   vec3 V=normalize(uCam-P);
-  float nl=dot(N,uKeyDir), wrap=tr*.55, d=max((nl+wrap)/(1.+wrap),0.);
+  float nl=dot(N,uKeyDir), wrap=tr*.55, d=mix(max((nl+wrap)/(1.+wrap),0.),.42,tr*.35); /* leaves hang every way: some always face the sun, and light comes through the others */
   float back=tr*pow(max(dot(-V,uKeyDir),0.),3.)*.75;
   vec3 key=uKeyCol*sh*(d+back);
-  vec3 amb=mix(uAmbDn,uAmbUp,N.y*.5+.5)*ao;
+  vec3 amb=mix(mix(uAmbDn,uAmbUp,N.y*.5+.5),uAmbUp,tr*.5)*ao;
   vec3 c=alb*(key+amb+localLights(P,N,.12+tr*.5));
   vec3 fl=vec3(.75,.85,1.)*uEnv2.z*(.35+.65*max(N.y*.6+.4*dot(N,normalize(vec3(.5,.6,-.4))),0.)); c+=alb*fl*ao;
   float g=1.-rough; if(g>.05){ vec3 H=normalize(V+uKeyDir); float p=exp2(1.+g*9.); float fr=.03+.6*pow(clamp(1.-dot(N,V),0.,1.),5.)*g;

@@ -5,11 +5,19 @@ export const SKYU = { uCloud: { value: new THREE.Vector4(0.3, 0, 0, 0) }, uStars
 export const CLOUDFN = /* glsl */`
 uniform vec4 uCloud, uBolt; uniform vec3 uCloudCol, uCloudDk; uniform float uHalo;
 float cfbm(vec2 p){ float s=0.,a=.52; for(int i=0;i<5;i++){ s+=a*vn(p); p=mat2(1.6,1.2,-1.2,1.6)*p+3.1; a*=.5; } return s; }
+float cfb3(vec2 p){ float s=0.,a=.52; for(int i=0;i<3;i++){ s+=a*vn(p); p=mat2(1.6,1.2,-1.2,1.6)*p+3.1; a*=.5; } return s; }
 /* what lightning adds to the clouds, most of it round the bolt */
 vec3 flare(vec3 d){ return uEnv2.z<.001?vec3(0.):uEnv2.z*vec3(.5,.55,.7)*(.3+.5*vn(d.xz*3.+uCloud.zw)+1.1*uBolt.w*pow(max(dot(normalize(vec3(d.x,d.y*.5,d.z)),uBolt.xyz),0.),14.)); }
 vec4 clouds(vec3 d){ if(d.y<.015) return vec4(0.); vec2 p=d.xz/(d.y+.11)*1.15+uCloud.zw; vec2 q=p+.5*vec2(vn(p*1.7),vn(p*1.7+9.)); float n=cfbm(q); float cv=uCloud.x; float th=mix(.86,.2,cv); float a=smoothstep(th,th+.24,n);
-  float n2=cfbm(q+normalize(uSunDir.xz+.001)*.16); float lit=clamp(.55+(n-n2)*2.6,0.,1.); float hi=smoothstep(.45,.9,vn(p*vec2(.35,1.6)+20.)*.6+vn(p*vec2(.9,4.)+4.)*.4)*(.35*(1.-cv)+.25*uHalo);
-  float s=max(dot(d,uSunDir),0.); vec3 c=mix(uCloudDk,uCloudCol,lit*(1.-.55*a*cv)); c+=uGlow*pow(s,10.)*(1.-a)*1.2; float fade=smoothstep(.015,.16,d.y); a=max(a,hi*.5)*fade; return vec4(c,a); }`;
+  /* three looks from here towards the sun tell how much cloud its light has crossed: bright where it is thin, grey underneath where it is thick */
+  vec2 to=normalize(uSunDir.xz+.001); float n1=cfb3(q+to*.06)+.05, n2=cfb3(q+to*.16)+.05, n3=uPom>.5?cfb3(q+to*.34)+.05:n2; float way=max(n1-th,0.)+max(n2-th,0.)*1.3+max(n3-th,0.)*1.6;
+  float lit=mix(.12+.88*exp(-way*3.1-a*.45),clamp(.55+(n-n2)*2.6,0.,1.),smoothstep(.55,.9,cv));
+  /* high ice clouds: combed by the wind into threads */
+  vec2 w=p*.42+uCloud.wz*.3; w+=.4*vec2(vn(w*1.9),vn(w*1.9+5.)); float hi=smoothstep(.4,.86,vn(w*vec2(1.1,6.))*.5+vn(w*vec2(2.7,17.)+3.)*.3+vn(w*vec2(5.,41.)+8.)*.2)*smoothstep(.3,.68,vn(w*.9+3.))*(.55*(1.-cv)+.3*uHalo);
+  float s=max(dot(d,uSunDir),0.); vec3 c=mix(uCloudDk,uCloudCol,lit*(1.-.55*a*cv)); c+=uGlow*pow(s,10.)*(1.-a)*1.2+uKeyCol*.22*pow(s,7.)*exp(-way*5.)*step(.02,uSunDir.y); float fade=smoothstep(.015,.16,d.y); a=max(a,hi*.5)*fade; return vec4(c,a); }
+/* the same clouds as rough water gives them back, without their finest edges: for a third of the work */
+vec4 cloudR(vec3 d){ if(uPom>.5) return clouds(d); if(d.y<.015) return vec4(0.); vec2 p=d.xz/(d.y+.11)*1.15+uCloud.zw; vec2 q=p+.5*vec2(vn(p*1.7),vn(p*1.7+9.)); float cv=uCloud.x, th=mix(.86,.2,cv), n=cfb3(q)+.05, a=smoothstep(th,th+.24,n), n1=cfb3(q+normalize(uSunDir.xz+.001)*.12)+.05, way=max(n1-th,0.)*3.9;
+  float lit=mix(.12+.88*exp(-way*3.1-a*.45),clamp(.55+(n-n1)*3.,0.,1.),smoothstep(.55,.9,cv)), s=max(dot(d,uSunDir),0.); vec3 c=mix(uCloudDk,uCloudCol,lit*(1.-.55*a*cv)); c+=uGlow*pow(s,10.)*(1.-a)*1.2+uKeyCol*.22*pow(s,7.)*exp(-way*5.)*step(.02,uSunDir.y); return vec4(c,a*smoothstep(.015,.16,d.y)); }`;
 const FSH = CLOUDFN + /* glsl */`varying vec3 vD; uniform float uStars, uMoonAge, uMoonA;
 void main(){ vec3 d=normalize(vD); vec3 c=skyGrad(d); float st=0.; if(uStars>.01&&d.y>0.){ vec3 q=d*210.; vec3 i=floor(q); float h=h31(i); vec3 f=q-i-.5; float m=step(.9905,h); st=m*smoothstep(.42,.0,length(f+.3*(vec3(h31(i+1.),h31(i+2.),h31(i+3.))-.5)))*(.35+.65*fract(h*937.)); st*=.75+.25*sin(uTime*(2.+3.*fract(h*77.))+h*100.); vec3 mw=normalize(vec3(.55,.35,-.75)); float b=dot(d,mw)*3.4; b=exp(-b*b); st+=b*.05*vn(d.xz*7.+d.y*5.)*vn(d.zx*23.); st*=smoothstep(.0,.25,d.y); }
   vec4 cl=clouds(d); c+=vec3(.85,.92,1.)*st*uStars*.16*(1.-cl.a);

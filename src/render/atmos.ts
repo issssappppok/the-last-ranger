@@ -44,7 +44,8 @@ export class Atmos {
     this.lum = up.x * 0.25 + up.y * 0.6 + up.z * 0.15 + (col.x * 0.3 + col.y * 0.6 + col.z * 0.1) * 0.35 * Math.max(dir.y, 0.1); this.lum *= 1 + 2.3 * s.snow; this.night = smooth(-1, -9, el); this.keyLevel = (col.x + col.y + col.z) / 3;
     // fog
     const f = clamp(s.fog), dens = 0.00042 + 0.0011 * s.haze + 0.0024 * f + 0.034 * f * f * f + 0.0024 * s.rain; const fc = G.uFogCol.value as THREE.Vector3; fc.set(lerp(hor[0], zen[0], 0.28), lerp(hor[1], zen[1], 0.28), lerp(hor[2], zen[2], 0.28)).multiplyScalar(lerp(0.92, 0.78, oc) * (1 - 0.2 * f)); if (s.fire > 0) fc.lerp(new THREE.Vector3(0.34, 0.22, 0.14).multiplyScalar(0.25 + 0.75 * (1 - this.night)), 0.6 * s.fire);
-    G.uFog.value.set(dens * (1 - 0.0 * inside), lerp(46, 20, f), s.waterY, 250); 
+    // a high sun dries the air: at noon on a clear day one sees every tree on the far ridge
+    const crisp = 0.62 * smooth(16, 42, el) * (1 - smooth(0.12, 0.4, f)) * (1 - s.rain) * (1 - s.fire); G.uFog.value.set(dens * (1 - crisp), lerp(46, 20, f), s.waterY, 250); 
     G.uWind.value.set(s.windX, s.windZ, s.wind, 0); G.uEnv.value.set(s.snow, s.wet, s.leaf, s.autumn); G.uEnv2.value.set(s.snowDepth, s.frost, s.flash * lerp(1, 0.35, 1 - this.night) * Math.min(1, 0.62 / this.expo), G.uEnv2.value.w); /* eyes used to the dark make it brighter, but never white */ G.uWaterY.value = s.waterY; G.uLakeIce.value = s.ice; WU.uRain.value = s.rain;
     this.cx += s.windX * dt * (0.0011 + s.wind * 0.00035); this.cz += s.windZ * dt * (0.0011 + s.wind * 0.00035);
     SKYU.uCloud.value.set(s.cloud, s.dark, -this.cx, -this.cz); SKYU.uStars.value = smooth(-5, -13, el); SKYU.uMoonAge.value = moonAge(s.t); SKYU.uMoonA.value = smooth(-0.03, 0.03, mp.el) * lerp(0.4, 1, this.night) * (1 - oc * 0.8); SKYU.uHalo.value = s.halo;

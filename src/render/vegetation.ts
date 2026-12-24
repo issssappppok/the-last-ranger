@@ -55,7 +55,7 @@ void main(){
   float hb=vI.w*uHm, rn=vI.x, lie=step(3.5,rn); rn-=4.*lie; float peel=step(1.5,rn); rn-=2.*peel; if(lie>.5&&hb<.32) discard;
   float leaf, LL=floor(vT.x+.5), dist=distance(vP,uCam); vec2 U=vU; vec3 N=normalize(vN); if(!gl_FrontFacing&&LL<5.5) N=-N; float ao=vT.z;
   vec3 dx=dFdx(vP),dy=dFdy(vP),r1=cross(dy,N),r2=cross(N,dx); float det=dot(dx,r1); vec2 ux=dFdx(vU),uy=dFdy(vU);
-  if(LL<5.5&&abs(det)>1e-12&&dist<45.){ /* bark is carved: the eye slides into its cracks, and they carry their own shade */
+  if(LL<5.5&&abs(det)>1e-12&&dist<(uPom>.5?45.:16.)){ /* bark is carved: the eye slides into its cracks, and they carry their own shade */
     vec3 gu=(ux.x*r1+uy.x*r2)/det, gv=(ux.y*r1+uy.y*r2)/det; float dep=(LL<.5?.014:LL<1.5?.026:LL<3.5?.0045:LL<4.5?.012:.016)*min(1.,uHm*.12), k=smoothstep(9.,5.,dist); float sz=float(textureSize(uTree,0).x), lod=max(.5*log2(max(max(dot(ux,ux),dot(uy,uy))*sz*sz,1e-6)),0.);
     if(uPom>.5&&k>0.){ vec3 E=(vP-uCam)/dist; vec2 st=vec2(dot(E,gu),dot(E,gv))/max(abs(dot(E,N)),.3)*dep*k; float st1=1./min(uPom,12.), h=1.,h0=1.,y=1.,q=0.; for(int i=0;i<12;i++){ if(q>=1.) break; h0=y-h; q+=st1; y=1.-q; h=textureLod(uTree,vec3(vU+st*q,LL),lod).a; if(h>=y) break; } q=max(q-st1*clamp((h-y)/max(h-y+max(h0,0.),1e-4),0.,1.),0.); U=vU+st*q; }
     float e=exp2(lod)/sz*1.3, h=textureLod(uTree,vec3(U,LL),lod).a, hu=textureLod(uTree,vec3(U+vec2(e,0.),LL),lod).a-h, hv=textureLod(uTree,vec3(U+vec2(0.,e),LL),lod).a-h; vec3 b=(hu*gu+hv*gv)/e*dep*1.5; float bl=length(b); N=normalize(N-b*min(1.,1.6/max(bl,1e-4))); ao*=mix(1.,.3+1.*smoothstep(.05,.7,h),.85*smoothstep(45.,14.,dist)); }
@@ -109,7 +109,7 @@ void main(){ vec3 p=position; float d=distance(iA.xz,uCam.xz); float ri=uR*iB.w;
   vec2 q=iA.xz-uCam.xz; float k=smoothstep(.95,.15,length(q)); p.xz+=normalize(q+.001)*k*h*.45; p.y*=1.-.55*k;
   vP=p+iA.xyz; vec3 n=normal; n.xz=mat2(c,-s,s,c)*n.xz; vN=n; vU=uv; vL=vec3(uFern>.5?iB.z:iB.z,iB.y,aT.z); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); if(f*bury<=.02) gl_Position=vec4(2.,2.,2.,0.); }`;
 const UND_FS = /* glsl */`uniform sampler2DArray uPl; varying vec3 vP, vN; varying vec2 vU; varying vec3 vL; uniform vec4 uGrow;
-void main(){ float L=floor(vL.x+.5); vec4 t=texture(uPl,vec3(vU,L)); vec2 a=dFdx(vU)*512.,b=dFdy(vU)*512.; float l=.5*log2(max(max(dot(a,a),dot(b,b)),1.)); float n0=fract(ign(gl_FragCoord.xy)+uEnv2.w*.618034); if(t.a*(1.+l*.12)<mix(.4,.12+.6*n0,smoothstep(.8,2.6,l))||vU.y<(L==0.||L==3.?.4*n0*n0:.2*n0*vL.z)) discard; if(uEnv.x>.05&&vP.y-hgt(vP.xz)<.02+.15*n0) discard; vec3 c=t.rgb*t.rgb;
+void main(){ float L=floor(vL.x+.5); vec4 t=texture(uPl,vec3(vU,L)); vec2 a=dFdx(vU)*512.,b=dFdy(vU)*512.; float l=.5*log2(max(max(dot(a,a),dot(b,b)),1.)); float n0=fract(ign(gl_FragCoord.xy)+uEnv2.w*.618034); if(t.a*(1.+l*.12)<mix(.4,.12+.6*n0,smoothstep(.8,2.6,l))||vU.y<(L==0.||L==3.?.4*n0*n0:.2*n0*vL.z)) discard; bool gr=L==0.||L==3.; if((uEnv.x>.05||gr)&&vP.y-hgt(vP.xz)<(uEnv.x>.05?.02+.15*n0:.13*n0)) discard; /* blades come out of the soil one by one, not along the edge of a card */ vec3 c=t.rgb*t.rgb;
   // x: green-up, y: autumn colour, z: dieback
   float ever=(L==2.||L==6.||L==9.||L==10.)?1.:0.; vec3 dry=vec3(dot(c,vec3(.35,.5,.15)))*vec3(1.75,1.3,.72); vec3 fr=c*vec3(.74,.8,.56);
   if(ever<.5) c=mix(mix(c,fr,uGrow.x*(1.-uGrow.y)),dry,clamp(uGrow.y*1.15-vL.y*.25+uGrow.z+uEnv.x*1.1,0.,1.)*.92); if(L==2.) c=mix(c,vec3(.17,.04,.03)*(.6+c.g*6.),uGrow.y*smoothstep(.2,.7,vL.y)*.8);
@@ -132,13 +132,13 @@ class Inst {
   push(x: number, y: number, z: number, s: number, p: number, q: number, r: number, t: number) { if (this.n >= this.cap) return; const k = this.n++ * 4, A = this.a.array as Float32Array, B = this.b.array as Float32Array; A[k] = x; A[k + 1] = y; A[k + 2] = z; A[k + 3] = s; B[k] = p; B[k + 1] = q; B[k + 2] = r; B[k + 3] = t; }
   flush() { this.geo.instanceCount = this.n; this.mesh.visible = this.n > 0; if (this.n) for (const t of [this.a, this.b]) { t.clearUpdateRanges(); t.addUpdateRange(0, this.n * 4); t.needsUpdate = true; } }
 }
-export interface VegOpts { r0: number; r1: number; under: number; density: number; impCell: number; shadowR: number; }
+export interface VegOpts { /** boughs that carry boughs */ fine: boolean; r0: number; r1: number; under: number; density: number; impCell: number; shadowR: number; }
 const UC = 8;
 interface UCell { x: number; z: number; y: number; cross: Float32Array; fern: Float32Array; flat: Float32Array; ver: number; }
 
 export class Vegetation {
   group = new THREE.Group(); far = new THREE.Group(); shadow = new THREE.Group();
-  lod0: Inst[] = []; lod1: Inst[] = []; shad: Inst[] = []; shadNear: number[] = [];
+  lod0: Inst[] = []; lod1: Inst[] = []; shad: Inst[] = []; /** the same for the close-up shadow map: only what can throw a shadow into it */ shadowN = new THREE.Group(); private nearSh: { all: Inst; own: Inst; r: number; h: number }[] = [];
   rocks: Inst[] = []; logs: Inst; rockSh: Inst[] = []; logSh: Inst;
   cross: Inst; fern: Inst; flat: Inst; chunks: { mesh: THREE.Mesh; box: THREE.Box3; x: number; z: number }[] = [];
   atlasRT: THREE.WebGLRenderTarget; capScenes: { scene: THREE.Scene; cam: THREE.OrthographicCamera; mesh: THREE.Mesh }[] = [];
@@ -148,7 +148,7 @@ export class Vegetation {
     const uT = { value: tex.tree }, uP = { value: tex.plant }, gn = { uGnd: { value: tex.ground }, uGndN: { value: tex.groundN } };
     this.setRanges(o);
     for (let v = 0; v < VARS.length; v++) {
-      const V = VARS[v], g0 = buildTree(V, 0).build(), g1 = buildTree(V, 1).build(), H = SPECIES[V.sp].h, stiff = V.sp === Sp.Birch ? 1.5 : V.sp === Sp.Alder || V.sp === Sp.Young ? 0.8 : V.sp === Sp.Beech ? 0.55 : V.sp === Sp.Snag || V.sp === Sp.Burnt ? 0.3 : 1;
+      const V = VARS[v], g0 = buildTree(V, 0, this.fine).build(), g1 = buildTree(V, 1).build(), H = SPECIES[V.sp].h, stiff = V.sp === Sp.Birch ? 1.5 : V.sp === Sp.Alder || V.sp === Sp.Young ? 0.8 : V.sp === Sp.Beech ? 0.55 : V.sp === Sp.Snag || V.sp === Sp.Burnt ? 0.3 : 1;
       const own = { uFall: this.uFall, uTree: uT, uH: { value: H }, uHm: { value: H }, uStiff: { value: stiff } }, fs = 'uniform float uHm;' + TREE_FS;
       const m0 = mat(TREE_VS, fs, { ...own, uFade: this.fade0 }, { side: THREE.DoubleSide }), m1 = mat(TREE_VS, fs, { ...own, uFade: this.fade1 }, { side: THREE.DoubleSide });
       const ms = mat(TREE_VS, SHADOW_FS, { ...own, uFade: { value: new THREE.Vector4(-2, -1, 900, 901) } }, { side: THREE.DoubleSide });
@@ -166,11 +166,25 @@ export class Vegetation {
     const tg = new Geo(); tg.quad(tg.v(-0.5, 0.05, -0.5, 0, 1, 0, 0, 0), tg.v(-0.5, 0.03, 0.5, 0, 1, 0, 0, 1), tg.v(0.5, 0.06, 0.5, 0, 1, 0, 1, 1), tg.v(0.5, 0.04, -0.5, 0, 1, 0, 1, 0));
     const um = (f: number) => mat(UND_VS, UND_FS, { uPl: uP, uR: this.uR, uFern: { value: f }, uGrow: this.uGrow }, { side: THREE.DoubleSide });
     this.cross = new Inst(cg.build(), um(0), 24000); this.fern = new Inst(fg.build(), um(1), 3000); this.flat = new Inst(tg.build(), um(0), 2600); this.group.add(this.cross.mesh, this.fern.mesh, this.flat.mesh);
+    const pair = (all: Inst, r: number, h: number) => { const own = new Inst(all.geo, all.mesh.material as THREE.Material, all.cap); this.nearSh.push({ all, own, r, h }); this.shadowN.add(own.mesh); }; VARS.forEach((V, v) => pair(this.shad[v], V.hw * 1.15, V.h * 1.12)); for (const s of this.rockSh) pair(s, 1.6, 1.6); pair(this.logSh, 0, 0);
     this.atlasRT = this.makeAtlas(o.impCell); this.buildFar(); this.captureAll();
   }
+  /** Picks for the close-up shadow map what lies in the beam of light that falls on it. */
+  castNear(cam: THREE.OrthographicCamera) {
+    const e = cam.matrixWorldInverse.elements, R = cam.right, f = this.uFall.value;
+    for (const { all, own, r, h } of this.nearSh) {
+      const A = all.a.array as Float32Array, B = all.b.array as Float32Array, a = own.a.array as Float32Array, b = own.b.array as Float32Array; let n = 0;
+      for (let k = 0; k < all.n; k++) {
+        const o = k * 4, x = A[o], y = A[o + 1], z = A[o + 2], s = A[o + 3], x1 = h ? x : B[o], y1 = h ? y + h * s : B[o + 1], z1 = h ? z : B[o + 2], m = h ? r * s : s;
+        const u0 = e[0] * x + e[4] * y + e[8] * z + e[12], v0 = e[1] * x + e[5] * y + e[9] * z + e[13], u1 = e[0] * x1 + e[4] * y1 + e[8] * z1 + e[12], v1 = e[1] * x1 + e[5] * y1 + e[9] * z1 + e[13]; if (/* a tree on its way down reaches anywhere */ !(h && f.z !== 0 && Math.abs(f.x - x) < 0.02 && Math.abs(f.y - z) < 0.02) && (Math.max(u0, u1) < -R - m || Math.min(u0, u1) > R + m || Math.max(v0, v1) < -R - m || Math.min(v0, v1) > R + m)) continue;
+        const q = n++ * 4; a[q] = x; a[q + 1] = y; a[q + 2] = z; a[q + 3] = s; b[q] = B[o]; b[q + 1] = B[o + 1]; b[q + 2] = B[o + 2]; b[q + 3] = B[o + 3];
+      }
+      own.n = n; own.flush();
+    }
+  }
   /** New distances, and a new atlas when its cells change size: it must never be drawn into with another cell size. */
-  setRanges(o: VegOpts) { this.o = o; if (this.atlasRT && this.cell !== o.impCell) { this.atlasRT.dispose(); this.capRT?.dispose(); (this.capQ?.material as any)?.dispose?.(); this.capRT = null; this.capQ = null; this.atlasRT = this.makeAtlas(o.impCell); this.farMat.uniforms.uAt.value = this.atlasRT.textures[0]; this.farMat.uniforms.uAn.value = this.atlasRT.textures[1]; this.captureAll(); } this.fade0.value.set(-2, -1, o.r0 * 0.84, o.r0); this.fade1.value.set(o.r0 * 0.84, o.r0, o.r1 * 0.88, o.r1); this.impR.value.set(o.r1 * 0.88, o.r1); this.uR.value = o.under; this.last.set(1e9, 0, 0); }
-  private cell = 0; private makeAtlas(cw: number) { this.cell = cw; return new THREE.WebGLRenderTarget(cw * 16, cw * 2 * VARS.length, { count: 2, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, depthBuffer: true, format: THREE.RGBAFormat, type: THREE.UnsignedByteType, colorSpace: THREE.NoColorSpace }); }
+  setRanges(o: VegOpts) { this.o = o; if (this.fine !== o.fine) { this.fine = o.fine; if (this.lod0.length) { VARS.forEach((V, v) => { if (V.sp !== Sp.Spruce && V.sp !== Sp.Young) return; const g = buildTree(V, 0, o.fine).build(), old = this.lod0[v].geo; this.capScenes[v].mesh.geometry.dispose(); this.capScenes[v].mesh.geometry = g; const n = new THREE.InstancedBufferGeometry(); n.index = g.index; for (const k in g.attributes) n.setAttribute(k, g.attributes[k]); n.setAttribute('iA', this.lod0[v].a); n.setAttribute('iB', this.lod0[v].b); n.instanceCount = old.instanceCount; this.lod0[v].geo = this.lod0[v].mesh.geometry = n; old.dispose(); }); if (this.cell === o.impCell) this.captureAll(); } } if (this.atlasRT && this.cell !== o.impCell) { this.atlasRT.dispose(); this.capRT?.dispose(); (this.capQ?.material as any)?.dispose?.(); this.capRT = null; this.capQ = null; this.atlasRT = this.makeAtlas(o.impCell); this.farMat.uniforms.uAt.value = this.atlasRT.textures[0]; this.farMat.uniforms.uAn.value = this.atlasRT.textures[1]; this.captureAll(); } this.fade0.value.set(-2, -1, o.r0 * 0.84, o.r0); this.fade1.value.set(o.r0 * 0.84, o.r0, o.r1 * 0.88, o.r1); this.impR.value.set(o.r1 * 0.88, o.r1); this.uR.value = o.under; this.last.set(1e9, 0, 0); }
+  private fine = true; private cell = 0; private makeAtlas(cw: number) { this.cell = cw; return new THREE.WebGLRenderTarget(cw * 16, cw * 2 * VARS.length, { count: 2, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, depthBuffer: true, format: THREE.RGBAFormat, type: THREE.UnsignedByteType, colorSpace: THREE.NoColorSpace }); }
   private capRT: THREE.WebGLRenderTarget | null = null; private capQ: FS | null = null;
   /** Renders one variant from 16 directions into the atlas, four samples a side. */
   capture(v: number) {

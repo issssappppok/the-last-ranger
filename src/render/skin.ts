@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clamp, lerp, smooth } from '../core/math';
 import { mat } from './glsl';
 
 /** Living things: lofted bodies with a handful of bones, one shader for fur, cloth, skin and feathers. */
@@ -29,9 +30,9 @@ export class Hide {
 
 const SK = /* glsl */`uniform mat4 uB[${NB}]; attribute vec4 aB; mat4 bone(){ return uB[int(aB.x+.5)]*(1.-aB.z)+uB[int(aB.y+.5)]*aB.z; } `;
 const SVS = SK + /* glsl */`attribute vec4 aC; varying vec3 vP, vN, vR; varying vec4 vC; void main(){ mat4 m=modelMatrix*bone(); vec4 w=m*vec4(position,1.); vP=w.xyz; vN=mat3(m)*normal; vR=position; vC=aC; gl_Position=projectionMatrix*viewMatrix*w; }`;
-export const SFS = /* glsl */`uniform vec4 uTint, uFx; varying vec3 vP, vN, vR; varying vec4 vC;
+export const SFS = /* glsl */`uniform vec4 uTint, uFx, uFur; varying vec3 vP, vN, vR; varying vec4 vC;
 void main(){ vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N; float k=floor(vC.w+.5); vec3 c=mix(vC.rgb,vec3(.62,.63,.64)*(.75+.6*vC.rgb),uTint.w); c*=uTint.rgb; float rough=.95, tr=0.; vec3 V=normalize(uCam-vP);
-  if(k<.5){ float f=vn3(vR*vec3(70.,34.,26.)*uFx.y), g=vn3(vR*vec3(19.,13.,9.)*uFx.y); c*=.6+.5*f+.32*g; N=normalize(N+(vec3(f,g,vn3(vR.zxy*44.*uFx.y))-.5)*.62); tr=.25; }
+  if(k<.5){ float f=vn3(vR*vec3(150.,96.,44.)*uFx.y), g=vn3(vR*vec3(19.,13.,9.)*uFx.y), e=vn3(vR*vec3(58.,40.,17.)*uFx.y); c*=.7*(.5+.46*f+.3*e+.24*g)*(1.-.5*uFur.z); N=normalize(N+(vec3(e,g,f)-.5)*.5); tr=.25; }
   else if(k<1.5){ float w=.5+.5*sin(vR.x*520.)*sin(vR.y*520.+vR.z*380.), g=vn3(vR*9.), f=vn3(vR*vec3(26.,7.,26.)); c*=(.74+.2*w+.28*g)*(.8+.4*f); N=normalize(N+(vec3(f,g,vn3(vR.zxy*14.))-.5)*.5); }
   else if(k<2.5){ float g=vn3(vR*46.); c*=.84+.3*g; tr=.5; rough=.8; N=normalize(N+vec3(0.,.22,0.)); }
   else if(k<3.5){ rough=.2; }
@@ -51,14 +52,31 @@ void main(){ vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N; float k=floor(vC.w+
   { vec3 dl=vP-uLP[0].xyz; float ll=length(dl); lp=uLP[0].xyz+dl/max(ll,.01)*max(ll,1.05); }
 #endif
   vec3 o=shade(c*(1.+(k<.5?.55:.12)*rim),N,lp,rough,tr,ao,keyShadow(vP,normalize(vN),1.2)); if(k>2.5&&k<3.5&&uFx.w>0.) o+=vec3(.75,.95,.45)*uFx.w; if(rm>0.) o+=c*winLight(vP,N)*rm; gl_FragColor=vec4(o,1.); }`;
+/* A coat of hair: the body once more, a little further out each time, and of every layer only what the single hairs leave standing. They lie the way hair lies: back along the trunk, down the legs. uFur: length, layers, how near, how smoothly it lies */
+const CVS = SK + /* glsl */`uniform vec4 uFur; attribute vec4 aC; varying vec3 vP, vN, vR; varying vec4 vC; varying float vS;
+vec4 lie(float b){ if(b<.5) return vec4(0.,-.35,1.,1.); if(b<1.5) return vec4(0.,-.4,1.,1.08); if(b<2.5) return vec4(0.,-.45,1.,1.2); if(b<3.5) return vec4(0.,.15,1.,.4); if(b<4.5) return vec4(0.,-.7,.7,1.35); if(b>16.5) return vec4(0.,.6,.4,.2); float j=mod(b-5.,3.); return j<.5?vec4(0.,-.9,.45,.62):j<1.5?vec4(0.,-1.,.12,.34):vec4(0.,-1.,0.,.15); }
+void main(){ float s=1.-float(gl_InstanceID)/uFur.y; mat4 m=modelMatrix*bone(); vec3 n=normalize(normal); vec4 a=mix(lie(floor(aB.x+.5)),lie(floor(aB.y+.5)),aB.z); float L=uFur.x*uFur.z*a.w*step(aC.w,.5); vec3 k=a.xyz-n*dot(a.xyz,n); float sw=sin(uTime*2.7+position.z*7.+position.y*5.)*.12*min(uWind.z*.2,1.);
+  vec4 w=m*vec4(position+(n*(s-.38*s*s)+k*(.62+sw)*s*s)*L,1.); vP=w.xyz; vN=mat3(m)*normal; vR=position; vC=aC; vS=s; gl_Position=projectionMatrix*viewMatrix*w; }`;
+const CFS = /* glsl */`uniform vec4 uTint, uFx, uFur; varying vec3 vP, vN, vR; varying vec4 vC; varying float vS;
+void main(){ /* a hair is never thinner than a dot of the picture */ float lv=floor(log2(max(length(fwidth(vR))*230.,1.))+fract(ign(gl_FragCoord.xy)+uEnv2.w*.618034)), fine=mix(1.,exp2(-lv*.7),uFur.w); if(vC.w>.5) discard; vec3 q=vR*270.*exp2(-lv), i=floor(q), f=(q-i-.5)*fine; float st=mix(.5,h31(i),fine), cl=vn3(vR*vec3(66.,50.,30.)*uFx.y), h=mix(.34+.9*cl,.62+.42*cl,uFur.w)*(.55+.5*st)*(1.-.3*uEnv.y*uFx.z); if(vS>h*(1.14-1.25*dot(f,f))) discard;
+  vec3 c=mix(vC.rgb,vec3(.62,.63,.64)*(.75+.6*vC.rgb),uTint.w)*uTint.rgb; float up=clamp(vS/max(h,.1),0.,1.), r1=h31(i+7.), pale=smoothstep(.1,.34,dot(c,vec3(.33)));
+  c*=.7*(.3+.95*smoothstep(0.,.75,vS))*(.74+.5*st)*mix(.84+.32*vn3(vR*vec3(19.,13.,9.)*uFx.y),1.,uFur.w*.6); c=mix(c,c*vec3(.3,.27,.26),step(.7,r1)*smoothstep(.5,.95,up)*(1.-.85*pale)*fine); c=mix(c,c*1.5+.012,step(r1,.12)*up*(1.-pale)*fine);
+  vec3 N=normalize(normalize(vN)+(vec3(st,h31(i+3.),h31(i+5.))-.5)*.75*fine), V=normalize(uCam-vP); c*=1.-.32*uEnv.y*uFx.z; float can=canopy(vP.xz), ao=mix(.5,1.,smoothstep(-.02,.55,vP.y-hgt(vP.xz)))*mix(1.,.62,can)*mix(.72,1.,smoothstep(-.9,.5,N.y))*mix(.35,1.,vS)*(1.-room(vP));
+  c=mix(c,vec3(.72,.77,.84),uFx.x*smoothstep(.55,.95,N.y+.5*(vn3(vR*21.)-.5))*smoothstep(.3,.8,vS));
+  gl_FragColor=vec4(shade(c*(1.+.7*pow(clamp(1.-dot(N,V),0.,1.),3.)),N,vP,.9,.42,ao,keyShadow(vP,normalize(vN),1.5)*mix(.55,1.,vS)),1.); }`;
 const SHV = SK + 'void main(){ gl_Position=projectionMatrix*viewMatrix*modelMatrix*bone()*vec4(position,1.); }';
 /** One body on the stage. Bones are written straight into the uniform. */
 export class Actor {
-  mesh: THREE.Mesh; shadow: THREE.Mesh; bones: THREE.Matrix4[]; m: THREE.ShaderMaterial; on = false; seen = 0; kind = ''; s: Record<string, number> = {};
-  constructor(public geo: THREE.BufferGeometry, fur = 1) { this.bones = Array.from({ length: NB }, () => new THREE.Matrix4()); const uB = { value: this.bones }; this.m = mat(SVS, SFS, { uB, uTint: { value: new THREE.Vector4(1, 1, 1, 0) }, uFx: { value: new THREE.Vector4(0, fur, 1, 0) } }, { side: THREE.DoubleSide }); const sm = mat(SHV, 'void main(){ gl_FragColor=vec4(1.); }', { uB }, { side: THREE.DoubleSide }); this.mesh = new THREE.Mesh(geo, this.m); this.shadow = new THREE.Mesh(geo, sm); this.mesh.matrixAutoUpdate = this.shadow.matrixAutoUpdate = false; }
+  mesh: THREE.Mesh; shadow: THREE.Mesh; coat?: THREE.Mesh<THREE.InstancedBufferGeometry>; private uFur = { value: new THREE.Vector4() }; bones: THREE.Matrix4[]; m: THREE.ShaderMaterial; on = false; seen = 0; kind = ''; s: Record<string, number> = {};
+  /** fur: how fine its pattern is; hair: how long it is, in metres; 0 for bodies without a coat */
+  constructor(public geo: THREE.BufferGeometry, fur = 1, hair = 0) { this.bones = Array.from({ length: NB }, () => new THREE.Matrix4()); const uB = { value: this.bones }; this.m = mat(SVS, SFS, { uB, uTint: { value: new THREE.Vector4(1, 1, 1, 0) }, uFx: { value: new THREE.Vector4(0, fur, 1, 0) }, uFur: this.uFur }, { side: THREE.DoubleSide }); const sm = mat(SHV, 'void main(){ gl_FragColor=vec4(1.); }', { uB }, { side: THREE.DoubleSide }); this.mesh = new THREE.Mesh(geo, this.m); this.shadow = new THREE.Mesh(geo, sm); this.mesh.matrixAutoUpdate = this.shadow.matrixAutoUpdate = false;
+    if (hair > 0) { this.uFur.value.x = hair; this.uFur.value.w = smooth(0.032, 0.02, hair); const q = new THREE.InstancedBufferGeometry(), u = this.m.uniforms; q.setIndex(geo.index); for (const k in geo.attributes) q.setAttribute(k, geo.attributes[k]); q.boundingSphere = geo.boundingSphere; q.instanceCount = 1; this.coat = new THREE.Mesh(q, mat(CVS, CFS, { uB, uTint: u.uTint, uFx: u.uFx, uFur: this.uFur })); this.coat.matrixAutoUpdate = false; this.coat.visible = false; this.coat.renderOrder = -1; }
+  }
+  /** Single hairs show only from close by; `n` layers at most. */
+  comb(d: number, n: number) { const c = this.coat; if (!c) return; const f = this.uFur.value; f.z = n > 0 ? smooth(18, 11, d) : 0; c.visible = this.on && f.z > 0.02; if (c.visible) c.geometry.instanceCount = f.y = Math.max(4, Math.round(n * lerp(0.5, 1, clamp((13 - d) / 9)))); }
   get tint(): THREE.Vector4 { return this.m.uniforms.uTint.value; } get fx(): THREE.Vector4 { return this.m.uniforms.uFx.value; }
-  show(v: boolean) { this.on = v; this.mesh.visible = v; this.shadow.visible = v; }
-  place(x: number, y: number, z: number, yaw: number, pitch = 0, roll = 0, s = 1) { E.set(pitch, yaw, roll, 'YXZ'); Q.setFromEuler(E); this.mesh.matrix.compose(V1.set(x, y, z), Q, V2.set(s, s, s)); this.shadow.matrix.copy(this.mesh.matrix); this.mesh.matrixWorldNeedsUpdate = true; this.shadow.matrixWorldNeedsUpdate = true; }
+  show(v: boolean) { this.on = v; this.mesh.visible = v; this.shadow.visible = v; if (this.coat && !v) this.coat.visible = false; }
+  place(x: number, y: number, z: number, yaw: number, pitch = 0, roll = 0, s = 1) { E.set(pitch, yaw, roll, 'YXZ'); Q.setFromEuler(E); this.mesh.matrix.compose(V1.set(x, y, z), Q, V2.set(s, s, s)); this.shadow.matrix.copy(this.mesh.matrix); this.mesh.matrixWorldNeedsUpdate = true; this.shadow.matrixWorldNeedsUpdate = true; if (this.coat) { this.coat.matrix.copy(this.mesh.matrix); this.coat.matrixWorldNeedsUpdate = true; } }
 }
 const E = new THREE.Euler(), Q = new THREE.Quaternion(), V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), A = new THREE.Matrix4(), B = new THREE.Matrix4(), QA = new THREE.Quaternion(), S1 = new THREE.Vector3();
 /** Bone = parent · move to joint · turn · move back. */

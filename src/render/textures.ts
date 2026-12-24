@@ -109,10 +109,16 @@ function bough(needle: number, dens: number, col: number[][], spread: number) {
     twig(S * 0.8, mid, 0, S * 0.17, S * 0.005, 1);
   };
 }
-/** Clump of long needles radiating from twig ends (pine). */
+/** The end of a pine limb: shoots that fork and fork again, each a bottle brush of long needles leaning towards its tip, with air between them. */
 function tuft(c: Ctx, S: number, r: Rng) {
-  for (let k = 0; k < 15; k++) { const a = r.range(0, 6.283), d = Math.sqrt(r.next()) * S * 0.33, x = S / 2 + Math.cos(a) * d, y = S / 2 + Math.sin(a) * d; c.strokeStyle = rgb(74, 52, 36); c.lineWidth = S * 0.009; c.beginPath(); c.moveTo(S / 2, S / 2); c.lineTo(x, y); c.stroke();
-    for (let m = 0; m < 74; m++) { const q = r.range(0, 6.283), l = S * r.range(0.07, 0.15), v = r.next(); c.strokeStyle = rgb(38 + 38 * v, 57 + 41 * v, 39 + 26 * v); c.lineWidth = S * 0.0052; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(q) * l, y + Math.sin(q) * l); c.stroke(); } }
+  const brush: number[][] = [];
+  const shoot = (x: number, y: number, a: number, L: number, w: number, dep: number) => {
+    const b = a + r.range(-0.25, 0.25), mx = x + Math.cos(a) * L * 0.5, my = y + Math.sin(a) * L * 0.5, ex = mx + Math.cos(b) * L * 0.5, ey = my + Math.sin(b) * L * 0.5; c.strokeStyle = rgb(84, 60, 42); c.lineWidth = w; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(mx, my, ex, ey); c.stroke();
+    if (dep > 0) { for (let k = 0, n = 2 + dep; k < n; k++) { const u = k ? r.range(0.35, 0.95) : 1; shoot(x + (ex - x) * u, y + (ey - y) * u, b + (k ? (k % 2 ? 1 : -1) * r.range(0.5, 1.05) : r.range(-0.2, 0.2)), L * r.range(0.52, 0.74), w * 0.62, dep - 1); } } else brush.push([x, y, ex, ey, b]);
+  };
+  for (let k = 0; k < 7; k++) shoot(S / 2, S / 2, k / 7 * 6.283 + r.range(-0.4, 0.4), S * r.range(0.14, 0.23), S * 0.01, 2);
+  // the shaded needles first, the ones in the light on top
+  for (const pass of [0, 1]) for (const [x, y, ex, ey, a] of brush) { const sh = r.range(0.82, 1.12); for (let m = 0; m < 24; m++) { const u = r.range(-0.1, 1), s = m % 2 ? 1 : -1, q = a + s * r.range(0.22, 1.05) * (1.1 - 0.55 * u), l = S * r.range(0.034, 0.058) * (1 - 0.25 * u), v = (pass ? 0.45 + 0.55 * r.next() : 0.3 * r.next()) * sh, px = x + (ex - x) * u, py = y + (ey - y) * u; if (Math.hypot(px + Math.cos(q) * l - S / 2, py + Math.sin(q) * l - S / 2) > S * 0.495) continue; c.strokeStyle = rgb(34 + 56 * v, 50 + 60 * v, 38 + 38 * v); c.lineWidth = S * 0.0036; c.beginPath(); c.moveTo(px, py); c.lineTo(px + Math.cos(q) * l, py + Math.sin(q) * l); c.stroke(); } }
 }
 /** Spray of broad leaves. Painted pale; season tint is applied in the shader. */
 function spray(size: number, count: number, asp: number, serr: number) {
@@ -124,6 +130,15 @@ function spray(size: number, count: number, asp: number, serr: number) {
 }
 function twigs(c: Ctx, S: number, r: Rng) { const br = (x: number, y: number, a: number, l: number, w: number, d: number) => { const ex = x + Math.cos(a) * l, ey = y + Math.sin(a) * l; const v = r.range(0.7, 1); c.strokeStyle = rgb(118 * v, 108 * v, 96 * v); c.lineWidth = w; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo((x + ex) / 2 + r.range(-6, 6), (y + ey) / 2 + r.range(-6, 6), ex, ey); c.stroke(); if (d > 0) for (let i = 0; i < 4; i++) br(x + (ex - x) * r.range(0.3, 1), y + (ey - y) * r.range(0.3, 1), a + r.pick([-1, 1]) * r.range(0.35, 0.8), l * r.range(0.4, 0.62), w * 0.62, d - 1); }; br(0, S / 2, 0, S * 0.55, S * 0.016, 3); br(S * 0.3, S / 2, 0.12, S * 0.5, S * 0.01, 3); }
 const blades = (n: number, h: number, col: number[][], w: number, lean: number, seed = 0) => (c: Ctx, S: number, r: Rng) => { for (let i = 0; i < seed; i++) r.next(); for (let i = 0; i < n; i++) { const x = S * (0.5 + (r.next() - 0.5) * 0.72), l = S * h * r.range(0.55, 1), k = (x / S - 0.5) * lean * S + r.gauss() * S * 0.07, v = r.next(), a = col[0], b = col[1]; const g = c.createLinearGradient(0, S, 0, S - l); g.addColorStop(0, rgb(a[0] * 0.5, a[1] * 0.5, a[2] * 0.5)); g.addColorStop(0.5, rgb(a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v, a[2] + (b[2] - a[2]) * v)); g.addColorStop(1, rgb(b[0], b[1], b[2])); c.fillStyle = g; const W = S * w * r.range(0.7, 1.2); c.beginPath(); c.moveTo(x - W, S); c.quadraticCurveTo(x - W * 0.4 + k * 0.35, S - l * 0.6, x + k, S - l); c.quadraticCurveTo(x + W * 0.6 + k * 0.35, S - l * 0.6, x + W, S); c.fill(); } };
+/** Meadow grass: many thin blades, each bowing under its own weight; some are dry, some carry seeds. */
+const meadow = (n: number) => (c: Ctx, S: number, r: Rng) => {
+  for (let i = 0; i < n; i++) {
+    const x = S * (0.5 + (r.next() - 0.5) * 0.78), out = x / S - 0.5, l = S * 0.98 * (1 - Math.pow(r.next(), 1.6) * 0.66) * (1 - 0.5 * Math.abs(out)), k = out * 0.75 * S * (l / S) + r.gauss() * S * 0.085, bow = Math.min(1, Math.abs(k) / (S * 0.16)) * r.range(0.05, 0.5), W = S * r.range(0.0026, 0.0052), ex = x + k, ey = S - l * (1 - 0.5 * bow), qx = x + k * 0.22, qy = S - l * 1.04, v = r.next(), dry = r.chance(0.15);
+    const a = dry ? [128, 112, 70] : [62 + 14 * v, 84 + 10 * v, 40 + 8 * v], b = dry ? [186, 168, 116] : [112 + 40 * v, 130 + 20 * v, 70 + 24 * v], g = c.createLinearGradient(0, S, 0, S - l); g.addColorStop(0, rgb(a[0] * 0.5, a[1] * 0.5, a[2] * 0.48)); g.addColorStop(0.45, rgb(a[0], a[1], a[2])); g.addColorStop(1, rgb(b[0], b[1], b[2]));
+    c.fillStyle = g; c.beginPath(); c.moveTo(x - W, S); c.quadraticCurveTo(qx - W * 0.8, qy, ex, ey); c.quadraticCurveTo(qx + W * 0.8, qy, x + W, S); c.fill();
+    if (l > S * 0.7 && bow < 0.22 && r.chance(0.3)) { c.fillStyle = rgb(122, 112, 74); const ang = Math.atan2(ey - qy, ex - qx); for (let m = 0; m < 16; m++) { const t = m / 16 * S * 0.075; c.save(); c.translate(ex - Math.cos(ang) * t, ey - Math.sin(ang) * t); c.rotate(ang + (m % 2 ? 0.5 : -0.5)); c.beginPath(); c.ellipse(S * 0.003, 0, S * 0.0052, S * 0.0019, 0, 0, 6.3); c.fill(); c.restore(); } }
+  }
+};
 /** Fern frond: stem along +y from the bottom. */
 const frond = (col: number[], col2: number[]) => (c: Ctx, S: number, r: Rng) => {
   c.strokeStyle = rgb(col[0] * 0.8, col[1] * 0.62, col[2] * 0.6); c.lineWidth = S * 0.011; c.beginPath(); c.moveTo(S / 2, S); c.lineTo(S / 2, S * 0.02); c.stroke(); const N = 17;
@@ -144,7 +159,7 @@ export function makeTextures(r: THREE.WebGLRenderer, size: number): Tex {
   const enc = (a: Uint8Array) => { const t = new Uint8Array(256); for (let i = 0; i < 256; i++) t[i] = Math.round(Math.sqrt(Math.pow(i / 255, 2.2)) * 255); for (let i = 0; i < a.length; i += 4) { a[i] = t[a[i]]; a[i + 1] = t[a[i + 1]]; a[i + 2] = t[a[i + 2]]; } return a; };
   tree.set(enc(cards), 6 * L);
   const plants = enc(paint(size, [
-    blades(66, 0.95, [[70, 86, 44], [128, 134, 80]], 0.0068, 0.62), frond([72, 98, 50], [116, 142, 74]), shrub([66, 96, 46], [38, 42, 78], 430, 0.019),
+    meadow(118), frond([72, 98, 50], [116, 142, 74]), shrub([66, 96, 46], [38, 42, 78], 430, 0.019),
     blades(30, 1, [[92, 104, 58], [166, 150, 98]], 0.0095, 0.22, 5), spikes([98, 74, 56], [158, 88, 134], 7, [82, 112, 58]),
     (c, S, q) => { blades(34, 0.6, [[88, 96, 50], [150, 128, 74]], 0.005, 0.4)(c, S, q); for (let i = 0; i < 9; i++) { const x = S * q.range(0.2, 0.8), y = S * q.range(0.12, 0.45); c.strokeStyle = rgb(120, 118, 70); c.lineWidth = S * 0.005; c.beginPath(); c.moveTo(x, S); c.lineTo(x, y); c.stroke(); for (let k = 0; k < 60; k++) { c.fillStyle = rgb(226, 224, 214, 0.75); c.beginPath(); c.arc(x + q.gauss() * S * 0.019, y + q.gauss() * S * 0.021, S * 0.008, 0, 6.3); c.fill(); } } },
     spikes([92, 70, 52], [146, 92, 130], 13, [74, 82, 50]),
