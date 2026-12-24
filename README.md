@@ -3,7 +3,7 @@
 A first-person survival game with a slow-burning mystery. You are the new ranger of a remote forest valley. The last one, Elias
 Voss, vanished. You have one year.
 
-![The river in spring, the lake at dusk, autumn fog, a winter night](docs/valley.jpg)
+![Morning sun in the forest, deer in the summer meadow, the river in spring, the lake at dusk, autumn fog, wolf tracks in the snow](docs/valley.jpg)
 
 ## Download
 
@@ -71,6 +71,28 @@ Hold "Do it" next to a young fire to shield it from the wind and blow on it.
 
 *Settings*, *Comfort* has text size, subtitles with the direction of a sound, head bob, camera shake, and lightning (bright, soft,
 or only heard). Lightning never flashes more than three times in a second.
+
+## The picture
+
+No photograph and no finished model is in it: every tree, stone and drop of light is worked out by code.
+
+| | |
+|---|---|
+| **Baseline** | one model of light for the whole valley: sun, moon, sky, fire and lamps, on wet and dry, rough and smooth |
+| **Displacement mapping** | ground, bark and footprints have real depth, with cracks and hollows that hide and shade each other |
+| **Fractal trees** | every bough carries smaller boughs; roots spread into the soil |
+| **Alpha masking** | needles, leaves, single blades of grass, and the hair of the animals' coats |
+| **Procedural textures** | soil, moss, stone, bark and wood, painted by the game when it starts |
+| **Soft shadows** | sharp where a thing touches the ground, wide and soft under a crown twenty metres up |
+| **Ambient occlusion** | corners, roots and the foot of a tuft are darker, because they see less of the sky |
+| **Planar reflection** | lake and river mirror their banks |
+| **Flow map** | the river runs faster where it is deep, parts at a stone and closes again behind it |
+| **Particle system** | rain, snow, smoke, sparks, falling leaves, and dust in the sunlight |
+| **Volumetric lighting** | shafts of sun through crowns and fog, and the beam of a lamp |
+| **Emissive bloom** | flames, embers, lamps and the sun glow; what is merely lit does not |
+
+*Settings*, *Picture*, *Quality* goes from Low to Ultra. Low is meant for old laptops and leaves out the relief, the coats, the
+mirrors, the shade in corners and the widening of shadows. When frames come late, the game lowers its resolution by itself.
 
 ## Spoilers
 
