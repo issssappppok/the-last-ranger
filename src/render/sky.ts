@@ -13,7 +13,7 @@ vec4 clouds(vec3 d){ if(d.y<.015) return vec4(0.); vec2 p=d.xz/(d.y+.11)*1.15+uC
   vec2 to=normalize(uSunDir.xz+.001); float n1=cfb3(q+to*.06)+.05, n2=cfb3(q+to*.16)+.05, n3=uPom>.5?cfb3(q+to*.34)+.05:n2; float way=max(n1-th,0.)+max(n2-th,0.)*1.3+max(n3-th,0.)*1.6;
   float lit=mix(.12+.88*exp(-way*3.1-a*.45),clamp(.55+(n-n2)*2.6,0.,1.),smoothstep(.55,.9,cv));
   /* high ice clouds: combed by the wind into threads */
-  vec2 w=p*.42+uCloud.wz*.3; w+=.4*vec2(vn(w*1.9),vn(w*1.9+5.)); float hi=smoothstep(.4,.86,vn(w*vec2(1.1,6.))*.5+vn(w*vec2(2.7,17.)+3.)*.3+vn(w*vec2(5.,41.)+8.)*.2)*smoothstep(.3,.68,vn(w*.9+3.))*(.55*(1.-cv)+.3*uHalo);
+  vec2 w=p*.42+uCloud.wz*.3; w+=.15*vec2(vn(w*.9),vn(w*.9+5.))+.03*vec2(vn(w*5.3),vn(w*5.3+2.)); float hi=smoothstep(.36,.92,vn(w*vec2(1.3,7.))*.4+vn(w*vec2(3.1,19.)+3.)*.32+vn(w*vec2(6.,47.)+8.)*.28)*smoothstep(.36,.76,vn(w*1.1+3.)*.7+vn(w*3.3+9.)*.3)*(.5*(1.-cv)+.3*uHalo);
   float s=max(dot(d,uSunDir),0.); vec3 c=mix(uCloudDk,uCloudCol,lit*(1.-.55*a*cv)); c+=uGlow*pow(s,10.)*(1.-a)*1.2+uKeyCol*.22*pow(s,7.)*exp(-way*5.)*step(.02,uSunDir.y); float fade=smoothstep(.015,.16,d.y); a=max(a,hi*.5)*fade; return vec4(c,a); }
 /* the same clouds as rough water gives them back, without their finest edges: for a third of the work */
 vec4 cloudR(vec3 d){ /* one way out only: Direct3D loses count of several */ vec4 r=vec4(0.); if(uPom>.5) r=clouds(d); else if(d.y>=.015){ vec2 p=d.xz/(d.y+.11)*1.15+uCloud.zw; vec2 q=p+.5*vec2(vn(p*1.7),vn(p*1.7+9.)); float cv=uCloud.x, th=mix(.86,.2,cv), n=cfb3(q)+.05, a=smoothstep(th,th+.24,n), n1=cfb3(q+normalize(uSunDir.xz+.001)*.12)+.05, way=max(n1-th,0.)*3.9;

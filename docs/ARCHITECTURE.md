@@ -33,6 +33,18 @@ read the `Game` and send it intents. Tests drive the same `Game` through the sam
 - HDR target with depth -> quarter/half-res ray-marched fog (height fog, noise, shadowed shafts, light glow) -> composite ->
   TAA (camera reprojection) -> bloom -> tone map, grade, body-state effects.
 - Terrain: quadtree patches, vertex morphing, heights from a float texture. No popping by construction.
+- Relief: near the eye the line of sight is followed down into ground, bark and footprints (`terrainMesh.ts`, `vegetation.ts`,
+  `Decals` in `fx.ts`), and from there the sun's ray back up, so that cracks and hollows hide and shade each other. `uPom`, the
+  number of steps, is also the switch for everything Low goes without: relief, finer patches, coats, the finest part of
+  the clouds. The logic of tracks does not know any of it: how readable a track is, `sim/tracks.ts` alone decides.
+- Shadows: `shWide` asks the shadow map at five rising heights how far above the thing is that casts the shadow, and widens the soft
+  edge with it. The close-up map only gets trees, stones and logs whose shadow can fall into it (`castNear`).
+- Shade in corners: half size, from the depth picture alone. It samples the middle of a dot; on the border between two dots rounding
+  decides which one is meant, and that shows as a thin line across the whole picture.
+- Coats (`skin.ts`): up to 19 thin layers over the body; single hairs are what is left when the rest of a layer is cut away. No hair is
+  thinner than a dot of the picture, or it would flicker.
+- Water: one mirror picture a frame at most, for the lake or for the stretch of river just ahead. The river's flow map is worked out
+  from the bed and the stones in it when the valley is built.
 - Trees: one instanced draw per species and LOD, refilled as the camera moves; cross-dissolve between LODs; far trees are
   impostors rendered from the near models at load and again when the season changes them.
 - Never multiply time by a speed that can change (wind, river flow): the picture tears after a few hours. Motion is
@@ -46,6 +58,8 @@ read the `Game` and send it intents. Tests drive the same `Game` through the sam
   than three flares in a second, because flicker can harm people. At night the flash is scaled by the exposure, so the sky never
   goes white. The settings can make it soft or leave only the thunder.
 - Dynamic resolution steps the internal target between 50% and 100%.
+- Direct3D has a taste of its own, and the Windows test wants a console without a single warning: no shadow lookups in a loop (write
+  them out), no `texture()` in a loop that can break (`textureLod` instead), and one way out of a function.
 - What a shader leaves undefined, a real card decides differently from the software drawing of the tests. So: never `pow` of
   something that rounding can push below zero (`clamp(1.-dot(N,V),0.,1.)`), never normalize a direction that can be zero, never
   `smoothstep` with two equal edges, and read textures under a condition only when all four dots of a group take the same way
