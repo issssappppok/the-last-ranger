@@ -1,0 +1,135 @@
+name: Apps
+# Builds the game once, packs it into the app for Mac and the app for Windows, and then uses each of them on a real machine the way a
+# player would: install, start, play, close, open again. A tag like v1.0.1 makes a release of the files that went through all this.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['README.md', 'docs/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  game:
+    name: The game
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      - run: npm run build
+      - uses: actions/upload-artifact@v7
+        with: { name: game, path: dist/index.html, if-no-files-found: error }
+      - name: Rules, simulated years, quests, endings
+        # the names of these tests give the story away, so only the count is shown here
+        run: |
+          code=0; npm test > "$RUNNER_TEMP/tests.txt" 2>&1 || code=$?
+          tail -n 1 "$RUNNER_TEMP/tests.txt" | cut -c1-200
+          if [ $code -ne 0 ]; then echo "::error::Some game tests failed. Run 'npm test' at home to see which; their names would give the story away here."; fi
+          exit $code
+
+  mac:
+    name: Mac, Apple chip
+    needs: game
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: desktop/package-lock.json }
+      - uses: actions/download-artifact@v8
+        with: { name: game, path: dist }
+      - name: Pack
+        working-directory: desktop
+        run: npm ci --no-audit --no-fund && npm run mac && ls -la out/*.dmg && shasum -a 256 out/*.dmg
+      - uses: actions/upload-artifact@v7
+        with: { name: app-mac, path: desktop/out/The-Last-Ranger-Mac.dmg, if-no-files-found: error, compression-level: 0 }
+      - name: Install as a player would, and look at the signature
+        run: bash desktop/try-mac.sh desktop/out/The-Last-Ranger-Mac.dmg
+      - name: Play
+        working-directory: desktop
+        run: node test.mjs "/Applications/The Last Ranger.app/Contents/MacOS/The Last Ranger" --speed --tour
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: pictures-mac, path: desktop/out/test }
+
+  mac-intel:
+    name: Mac, Intel chip
+    needs: mac
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: desktop/package-lock.json }
+      - uses: actions/download-artifact@v8
+        with: { name: app-mac, path: desktop/out }
+      - run: npm ci --no-audit --no-fund
+        working-directory: desktop
+      - name: Install as a player would, and look at the signature
+        run: bash desktop/try-mac.sh desktop/out/The-Last-Ranger-Mac.dmg
+      - name: Play
+        working-directory: desktop
+        run: node test.mjs "/Applications/The Last Ranger.app/Contents/MacOS/The Last Ranger"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: pictures-mac-intel, path: desktop/out/test }
+
+  windows:
+    name: Windows
+    needs: game
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: desktop/package-lock.json }
+      - uses: actions/download-artifact@v8
+        with: { name: game, path: dist }
+      - name: Pack
+        working-directory: desktop
+        run: npm ci --no-audit --no-fund && npm run win && ls -la out/*.exe && sha256sum out/*.exe
+      - uses: actions/upload-artifact@v7
+        with: { name: app-windows, path: desktop/out/The-Last-Ranger-Windows.exe, if-no-files-found: error, compression-level: 0 }
+      - name: Install as a player would
+        shell: pwsh
+        run: desktop/try-windows.ps1 install desktop/out/The-Last-Ranger-Windows.exe
+      - name: Play
+        # this machine has no graphics chip: Direct3D 11 does its work on the processor, with the same shaders a real card would get
+        working-directory: desktop
+        run: node test.mjs "$LOCALAPPDATA/Programs/the-last-ranger/The Last Ranger.exe" --tour --quality=medium --switch=use-angle=d3d11-warp --switch=ignore-gpu-blocklist
+      - name: Remove it again
+        shell: pwsh
+        run: desktop/try-windows.ps1 remove
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: pictures-windows, path: desktop/out/test }
+
+  release:
+    name: Release
+    if: github.ref_type == 'tag'
+    needs: [game, mac, mac-intel, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { path: got }
+      - name: Three files, under names that stay the same
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir out; mv got/game/index.html out/the-last-ranger.html; mv got/app-mac/*.dmg got/app-windows/*.exe out/; (cd out && sha256sum * | tee ../sums.txt)
+          { cat desktop/release.md; echo; echo '```'; cat sums.txt; echo '```'; } > notes.md
+          gh release create "$GITHUB_REF_NAME" out/* --title "The Last Ranger ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag

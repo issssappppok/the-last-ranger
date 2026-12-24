@@ -1,1 +1,93 @@
-# the-last-ranger
+# The Last Ranger
+
+A first-person survival game with a slow-burning mystery. You are the new ranger of a remote forest valley. The last one, Elias
+Voss, vanished. You have one year.
+
+![The river in spring, the lake at dusk, autumn fog, a winter night](docs/valley.jpg)
+
+## Download
+
+| | | |
+|---|---|---|
+| **Mac** | [The-Last-Ranger-Mac.dmg](https://github.com/issssappppok/the-last-ranger/releases/latest/download/The-Last-Ranger-Mac.dmg) | one file for Apple and Intel chips |
+| **Windows** | [The-Last-Ranger-Windows.exe](https://github.com/issssappppok/the-last-ranger/releases/latest/download/The-Last-Ranger-Windows.exe) | Windows 10 or 11, 64-bit |
+| **Any browser** | [the-last-ranger.html](https://github.com/issssappppok/the-last-ranger/releases/latest/download/the-last-ranger.html) | save the file, then open it in a browser window |
+
+All three are the same game. None of them needs the internet while you play.
+
+### The first start
+
+The app is not signed with a paid certificate from Apple or Microsoft, so your computer asks once whether you mean it.
+
+**Mac.** Open the downloaded file and drag the ranger's tower onto Applications. Open the app from there. macOS says that it could
+not check it: press *Done*. Then open System Settings, *Privacy & Security*, scroll down to *Security* and press *Open Anyway*.
+From then on it opens like any other app. (On macOS 14 and older: right-click the app, *Open*, *Open*.)
+
+**Windows.** Start the downloaded file. If a blue window says that Windows protected your PC, press *More info*, then *Run
+anyway*. It installs for you alone, needs no administrator, starts by itself and leaves an icon on the desktop.
+
+### In the app
+
+- Full screen: *Settings*, *Picture*, *Full screen*. Or F11 or Alt+Enter on Windows, ⌃⌘F or the green button on a Mac.
+- Your pages stay on your computer. A newer version finds them again, and removing the app does not remove them.
+- To carry a year from the browser to the app or to another computer: *Pages*, *Write out*, and there *Bring in a page*.
+
+## Play
+
+A game day lasts 24 minutes. A month has five days, so the whole year is 60 days. Sleep and waiting move time faster. The first
+load builds the valley and takes a little while. Headphones, if you have them.
+
+Everything can be changed in *Settings*, *Controls*.
+
+| | Keyboard and mouse | Gamepad | Touch |
+|---|---|---|---|
+| Walk, look | W A S D or arrows, mouse | sticks | left thumb, right thumb |
+| Do it | E or left button | A | tap the choice |
+| Other choice | R or wheel | d-pad up, down | tap it |
+| Run, crouch, jump | Shift, C, Space | L3, B, Y | push the left thumb far, or Run; Low; More › Jump |
+| Aim, fire | right button, left button | LT, RT | Aim is there with a bow, rifle or field glasses in the hands; Loose or Fire while it is held |
+| Change what I hold | Q | RB | Hand |
+| Lantern, electric torch | F, T | LB, d-pad down | Lamp; More › Torch |
+| Compass | B | d-pad up | More › North |
+| Pack, make, map, field guide, notebook | Tab or I, K, M, G, N | X, –, d-pad right, d-pad left, Back | Pack and Map; the others are tabs there, and under More |
+| Shout, sit and wait | V, Z | R3, – | More › Shout, More › Wait |
+| Menu | Esc | Start | Menu |
+
+Hold "Do it" next to a young fire to shield it from the wind and blow on it.
+
+*Settings*, *Comfort* has text size, subtitles with the direction of a sound, head bob, camera shake, and lightning (bright, soft,
+or only heard). Lightning never flashes more than three times in a second.
+
+## Spoilers
+
+This page gives nothing away. **The source does**: `src/story/`, `src/ui/docart.ts` and the tests for quests and clues in
+`tests/` hold the whole solution, because the game is built from them. Do not read them before your year is over.
+
+## Build and test
+
+```
+npm install
+npm run build      # dist/index.html, the whole game in one file
+npm run check      # types
+npm test           # headless: rules, whole simulated years, every quest path, clue and ending (its output gives things away)
+npm run e2e        # plays the built file in a real browser
+```
+
+The last one also needs Playwright: `npm install --no-save playwright && npx playwright install chromium`.
+
+The app is the same file in a window of its own (Electron):
+
+```
+cd desktop
+npm install
+npm start          # the app, without installing it
+npm run mac        # on a Mac: out/The-Last-Ranger-Mac.dmg
+npm run win        # on Windows: out/The-Last-Ranger-Windows.exe
+npm test           # plays the app: start, full screen, save, close, open again
+```
+
+`.github/workflows/apps.yml` does all of this on GitHub's own Mac and Windows machines whenever something is pushed, and makes a
+release when a tag like `v1.0.1` is pushed.
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it is put together, without spoilers. Everything you see and hear is
+made by code; the only library in the game is [three.js](https://threejs.org) (MIT licence).

@@ -1,0 +1,5 @@
+// node scripts/uishot.mjs out.png "d=ids&both=1" [w] [h] — draws documents without starting the game.
+import { build } from 'esbuild'; import { createRequire } from 'node:module'; import { mkdirSync, writeFileSync } from 'node:fs';
+const { chromium } = createRequire(import.meta.url)('playwright'); mkdirSync('build/dev', { recursive: true }); mkdirSync('shots', { recursive: true }); const [out, qs, W = 1300, H = 900] = process.argv.slice(2), tag = process.pid;
+await build({ entryPoints: ['src/uidev.ts'], bundle: true, format: 'iife', outfile: `build/dev/ui${tag}.js`, logLevel: 'error' }); writeFileSync(`build/dev/ui${tag}.html`, `<!DOCTYPE html><meta charset=utf-8><body><script src="ui${tag}.js"></script>`);
+const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: +W, height: +H } }); p.on('console', (m) => console.log(m.type(), m.text())); p.on('pageerror', (e) => console.log('PAGE', e.stack)); await p.goto(`file://${process.cwd()}/build/dev/ui${tag}.html?${qs || ''}`); console.log('ms', await p.evaluate('window.READY')); await p.screenshot({ path: `shots/${out}`, fullPage: true }); await b.close();

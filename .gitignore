@@ -1,0 +1,10 @@
+node_modules
+build
+dist
+shots
+desktop/game
+desktop/out
+# made by the tests; the one of the game tests gives away the story
+docs/*-results.json
+docs/speed.json
+docs/.e2e_*

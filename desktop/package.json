@@ -1,0 +1,63 @@
+{
+  "name": "the-last-ranger",
+  "productName": "The Last Ranger",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A first-person survival game with a slow-burning mystery.",
+  "author": "The Last Ranger",
+  "homepage": "https://github.com/issssappppok/the-last-ranger",
+  "main": "main.cjs",
+  "scripts": {
+    "game": "node game.mjs",
+    "start": "node game.mjs && electron .",
+    "mac": "node game.mjs && electron-builder --mac --publish never",
+    "win": "node game.mjs && electron-builder --win --publish never",
+    "test": "node test.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "playwright-core": "1.66.1"
+  },
+  "build": {
+    "appId": "io.github.issssappppok.thelastranger",
+    "productName": "The Last Ranger",
+    "copyright": "The Last Ranger",
+    "directories": { "output": "out", "buildResources": "icon" },
+    "files": ["main.cjs", "preload.cjs", "game/index.html"],
+    "electronLanguages": ["en", "en-US"],
+    "npmRebuild": false,
+    "publish": null,
+    "mac": {
+      "category": "public.app-category.adventure-games",
+      "icon": "icon/mac.png",
+      "target": [{ "target": "dmg", "arch": ["universal"] }],
+      "artifactName": "The-Last-Ranger-Mac.${ext}",
+      "darkModeSupport": true,
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "extendInfo": { "GCSupportsGameMode": true, "LSSupportsGameMode": true }
+    },
+    "dmg": {
+      "title": "The Last Ranger",
+      "backgroundColor": "#d9dcda",
+      "iconSize": 112,
+      "window": { "width": 560, "height": 380 },
+      "contents": [{ "x": 150, "y": 170 }, { "x": 410, "y": 170, "type": "link", "path": "/Applications" }]
+    },
+    "win": {
+      "icon": "icon/win.png",
+      "target": [{ "target": "nsis", "arch": ["x64"] }]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "shortcutName": "The Last Ranger",
+      "artifactName": "The-Last-Ranger-Windows.${ext}"
+    },
+    "linux": { "icon": "icon/win.png", "target": ["dir"], "category": "Game" }
+  }
+}
