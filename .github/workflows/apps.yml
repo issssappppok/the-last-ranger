@@ -49,10 +49,18 @@ jobs:
           exit $code
 
   mac:
-    name: Mac app
+    name: Mac app, ${{ matrix.on }}
     needs: game
-    # packs and plays on one machine: Mac machines are sometimes scarce
-    runs-on: macos-26
+    # Mac machines are sometimes scarce: each kind packs and plays the app by itself, and one that gets through is enough for a release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: 'macOS 26, Apple chip', runner: macos-26, more: '--speed --tour --log-pictures' }
+          - { on: 'macOS 15, Apple chip', runner: macos-15, more: '--speed --tour --log-pictures' }
+          - { on: 'macOS 14, Apple chip', runner: macos-14, more: '' }
+          - { on: 'macOS 15, Intel chip', runner: macos-15-intel, more: '' }
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
@@ -63,41 +71,14 @@ jobs:
       - name: Pack
         working-directory: desktop
         run: npm ci --no-audit --no-fund && npm run mac && ls -la out/*.dmg && shasum -a 256 out/*.dmg
-      - uses: actions/upload-artifact@v7
-        with: { name: app-mac, path: desktop/out/The-Last-Ranger-Mac.dmg, if-no-files-found: error, compression-level: 0 }
-      - name: Install as a player would, and look at the signature
-        run: bash desktop/try-mac.sh desktop/out/The-Last-Ranger-Mac.dmg
-      - name: Play
-        working-directory: desktop
-        run: node test.mjs "/Applications/The Last Ranger.app/Contents/MacOS/The Last Ranger" --speed --tour --log-pictures
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with: { name: pictures-macos-26, path: desktop/out/test }
-
-  play-mac:
-    name: Play on ${{ matrix.on }}
-    needs: mac
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { on: 'macOS 15, Apple chip', runner: macos-15, more: '--speed --tour --log-pictures' }
-          - { on: 'macOS 15, Intel chip', runner: macos-15-intel, more: '' }
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: { node-version: 24, cache: npm, cache-dependency-path: desktop/package-lock.json }
-      - uses: actions/download-artifact@v8
-        with: { name: app-mac, path: desktop/out }
-      - run: npm ci --no-audit --no-fund
-        working-directory: desktop
       - name: Install as a player would, and look at the signature
         run: bash desktop/try-mac.sh desktop/out/The-Last-Ranger-Mac.dmg
       - name: Play
         working-directory: desktop
         run: node test.mjs "/Applications/The Last Ranger.app/Contents/MacOS/The Last Ranger" ${{ matrix.more }}
+      # only an app that went through all this is kept
+      - uses: actions/upload-artifact@v7
+        with: { name: 'app-${{ matrix.runner }}', path: desktop/out/The-Last-Ranger-Mac.dmg, if-no-files-found: error, compression-level: 0 }
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: 'pictures-${{ matrix.runner }}', path: desktop/out/test }
@@ -155,11 +136,11 @@ jobs:
 
   release:
     name: Release
-    # a failure anywhere stops it; only the further Macs may be missing, when there was no machine to be had
+    # a failure anywhere stops it; only some kinds of Mac may be missing, when there was no machine to be had
     if: >-
-      always() && github.ref_type == 'tag' && needs.game.result == 'success' && needs.rules.result == 'success' && needs.mac.result == 'success'
-      && needs.windows.result == 'success' && needs.play-windows.result == 'success' && needs.play-mac.result != 'failure'
-    needs: [game, rules, mac, windows, play-mac, play-windows]
+      always() && github.ref_type == 'tag' && needs.game.result == 'success' && needs.rules.result == 'success' && needs.mac.result != 'failure'
+      && needs.windows.result == 'success' && needs.play-windows.result == 'success'
+    needs: [game, rules, mac, windows, play-windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -171,6 +152,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir out; mv got/game/index.html out/the-last-ranger.html; mv got/app-mac/*.dmg got/app-windows/*.exe out/; (cd out && sha256sum * | tee ../sums.txt)
+          mkdir out; mv got/game/index.html out/the-last-ranger.html; mv got/app-windows/*.exe out/
+          for m in macos-26 macos-15 macos-14 macos-15-intel; do f="got/app-$m/The-Last-Ranger-Mac.dmg"; if [ -f "$f" ]; then mv "$f" out/; echo "The Mac app comes from $m"; break; fi; done
+          test -f out/The-Last-Ranger-Mac.dmg || { echo "::error::No Mac was free, so there is no tested Mac app. Run the Mac jobs again."; exit 1; }
+          (cd out && sha256sum * | tee ../sums.txt)
           { cat desktop/release.md; echo; echo '```'; cat sums.txt; echo '```'; } > notes.md
           gh release create "$GITHUB_REF_NAME" out/* --title "The Last Ranger ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag
