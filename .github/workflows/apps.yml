@@ -30,7 +30,17 @@ jobs:
       - run: npm run build
       - uses: actions/upload-artifact@v7
         with: { name: game, path: dist/index.html, if-no-files-found: error }
-      - name: Rules, simulated years, quests, endings
+
+  rules:
+    name: Rules, simulated years, quests, endings
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - name: Tests
         # the names of these tests give the story away, so only the count is shown here
         run: |
           code=0; npm test > "$RUNNER_TEMP/tests.txt" 2>&1 || code=$?
@@ -118,7 +128,7 @@ jobs:
   release:
     name: Release
     if: github.ref_type == 'tag'
-    needs: [game, mac, mac-intel, windows]
+    needs: [game, rules, mac, mac-intel, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
