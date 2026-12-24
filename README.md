@@ -16,7 +16,9 @@ Voss, vanished. You have one year.
 
 All of them are the same game. Which chip a Mac has stands in the Apple menu, *About This Mac*. None of them needs the internet while you play.
 
-**The Mac app has not been tried on a real Mac yet.** Should it not start, the browser file is the way to play.
+**The game has not been played on a real Mac yet.** On a rented one with macOS 15 the Intel app installed, macOS asked its question as
+described below, and the window opened, but that machine has no graphics chip to draw with. Should the game not start on yours, the
+browser file is the way to play.
 
 ### The first start
 

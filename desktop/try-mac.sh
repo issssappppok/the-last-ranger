@@ -9,6 +9,11 @@ echo "macOS $(sw_vers -productVersion) on $(uname -m); the app is version $(info
 # a broken signature would make macOS call the app damaged, and from there no button leads any further
 codesign --verify --deep --strict --verbose=1 "$app"; codesign -dv "$app" 2>&1 | grep -E 'Identifier=|Signature=|flags='
 echo "  ok   the signature holds"
+# and that of the app for the other chip, which this machine cannot start; a Mac with an Apple chip refuses any program whose signature is broken
+for z in "$(dirname "$zip")"/The-Last-Ranger-Mac-*.zip; do
+  [ "$z" = "$zip" ] && continue; o="$(mktemp -d)"; ditto -x -k "$z" "$o"; codesign --verify --deep --strict "$o/The Last Ranger.app"
+  echo "  ok   and that of the app for $(lipo -archs "$o/The Last Ranger.app/Contents/MacOS/The Last Ranger")"; rm -rf "$o"
+done
 # now as if it came out of a browser: this is the moment of "Open Anyway". Only photographed, never a reason to fail.
 set +e
 sudo spctl --global-enable 2> /dev/null || sudo spctl --master-enable 2> /dev/null; spctl --status
