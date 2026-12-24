@@ -49,10 +49,10 @@ jobs:
           exit $code
 
   mac:
-    name: Mac, Apple chip
+    name: Mac app
     needs: game
-    runs-on: macos-15
-    timeout-minutes: 45
+    runs-on: macos-15-intel
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -64,19 +64,18 @@ jobs:
         run: npm ci --no-audit --no-fund && npm run mac && ls -la out/*.dmg && shasum -a 256 out/*.dmg
       - uses: actions/upload-artifact@v7
         with: { name: app-mac, path: desktop/out/The-Last-Ranger-Mac.dmg, if-no-files-found: error, compression-level: 0 }
-      - name: Install as a player would, and look at the signature
-        run: bash desktop/try-mac.sh desktop/out/The-Last-Ranger-Mac.dmg
-      - name: Play
-        working-directory: desktop
-        run: node test.mjs "/Applications/The Last Ranger.app/Contents/MacOS/The Last Ranger" --speed --tour
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with: { name: pictures-mac, path: desktop/out/test }
 
-  mac-intel:
-    name: Mac, Intel chip
+  play-mac:
+    name: Play on ${{ matrix.on }}
     needs: mac
-    runs-on: macos-15-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: 'macOS 26, Apple chip', runner: macos-26, more: '--speed --tour --log-pictures' }
+          - { on: 'macOS 15, Apple chip', runner: macos-15, more: '--speed --tour --log-pictures' }
+          - { on: 'macOS 15, Intel chip', runner: macos-15-intel, more: '' }
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -90,16 +89,16 @@ jobs:
         run: bash desktop/try-mac.sh desktop/out/The-Last-Ranger-Mac.dmg
       - name: Play
         working-directory: desktop
-        run: node test.mjs "/Applications/The Last Ranger.app/Contents/MacOS/The Last Ranger"
+        run: node test.mjs "/Applications/The Last Ranger.app/Contents/MacOS/The Last Ranger" ${{ matrix.more }}
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: pictures-mac-intel, path: desktop/out/test }
+        with: { name: 'pictures-${{ matrix.runner }}', path: desktop/out/test }
 
   windows:
-    name: Windows
+    name: Windows app
     needs: game
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -111,24 +110,45 @@ jobs:
         run: npm ci --no-audit --no-fund && npm run win && ls -la out/*.exe && sha256sum out/*.exe
       - uses: actions/upload-artifact@v7
         with: { name: app-windows, path: desktop/out/The-Last-Ranger-Windows.exe, if-no-files-found: error, compression-level: 0 }
+
+  play-windows:
+    name: Play on Windows, ${{ matrix.on }}
+    needs: windows
+    # these machines have no graphics chip. As it is, the app then draws on the processor; and once more through Direct3D 11, which is
+    # what every real card gets, with Windows' own stand-in for the card
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: 'as it is', name: plain, more: '' }
+          - { on: 'Direct3D 11', name: direct3d, more: '--tour --quality=medium --log-pictures --switch=use-angle=d3d11-warp' }
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: desktop/package-lock.json }
+      - uses: actions/download-artifact@v8
+        with: { name: app-windows, path: desktop/out }
+      - run: npm ci --no-audit --no-fund
+        working-directory: desktop
       - name: Install as a player would
         shell: pwsh
         run: desktop/try-windows.ps1 install desktop/out/The-Last-Ranger-Windows.exe
       - name: Play
-        # this machine has no graphics chip: Direct3D 11 does its work on the processor, with the same shaders a real card would get
         working-directory: desktop
-        run: node test.mjs "$LOCALAPPDATA/Programs/the-last-ranger/The Last Ranger.exe" --tour --quality=medium --switch=use-angle=d3d11-warp --switch=ignore-gpu-blocklist
+        run: node test.mjs "$LOCALAPPDATA/Programs/the-last-ranger/The Last Ranger.exe" ${{ matrix.more }}
       - name: Remove it again
         shell: pwsh
         run: desktop/try-windows.ps1 remove
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: pictures-windows, path: desktop/out/test }
+        with: { name: 'pictures-windows-${{ matrix.name }}', path: desktop/out/test }
 
   release:
     name: Release
     if: github.ref_type == 'tag'
-    needs: [game, rules, mac, mac-intel, windows]
+    needs: [game, rules, mac, windows, play-mac, play-windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write

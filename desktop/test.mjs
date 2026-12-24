@@ -1,7 +1,8 @@
-// node test.mjs [program] [--speed] [--tour] [--quality=high] [--switch=…] — uses the finished app the way a player does: start it, play, close it, start it again.
+// node test.mjs [program] [--speed] [--tour] [--quality=high] [--log-pictures] [--switch=…] — uses the finished app the way a player does: start it, play, close it, start it again.
 // Without a program it takes the Electron of this folder. --speed measures frames, --tour photographs ten weathers and seasons; both only
-// make sense where there is a real graphics chip. Pictures and results go to out/test/.
-import { createRequire } from 'node:module'; import { mkdirSync, mkdtempSync, writeFileSync, rmSync, existsSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { dirname, join, resolve } from 'node:path'; import { fileURLToPath } from 'node:url';
+// make sense where there is a real graphics chip. Pictures and results go to out/test/, all of them once more on one sheet; --log-pictures also
+// writes that sheet into the log as text, for a look from a place that can only read logs.
+import { createRequire } from 'node:module'; import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { dirname, join, resolve } from 'node:path'; import { fileURLToPath } from 'node:url';
 const { _electron } = createRequire(import.meta.url)('playwright-core'), here = dirname(fileURLToPath(import.meta.url)), args = process.argv.slice(2), has = (f) => args.includes(f), extra = args.filter((a) => a.startsWith('--switch=')).map((a) => '--' + a.slice(9)), program = args.find((a) => !a.startsWith('--'));
 const OUT = join(here, 'out', 'test'); mkdirSync(OUT, { recursive: true }); const data = mkdtempSync(join(tmpdir(), 'last-ranger-')), results = [], facts = {};
 const ok = (name, good, info = '') => { results.push({ name, ok: !!good, info: String(info) }); console.log(`${good ? '  ok  ' : ' FAIL '} ${name}${info !== '' ? `  (${String(info).slice(0, 400)})` : ''}`); };
@@ -19,7 +20,8 @@ async function start() {
   });
   const click = async (label, sel = 'button') => { await page.locator(sel).filter({ hasText: label, visible: true }).first().click(); await sleep(250); }, ev = (f, a) => page.evaluate(f, a), win = (f, a) => app.evaluate(({ BrowserWindow }, [f, a]) => (0, eval)(f)(BrowserWindow.getAllWindows()[0], a), [String(f), a]);
   const shot = async (name) => { await page.screenshot({ path: join(OUT, name + '.png'), timeout: 180000 }); }, has = async (label, sel = 'button') => (await page.locator(sel).filter({ hasText: label, visible: true }).count()) > 0;
-  const frames = (n) => ev((n) => new Promise((r) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); }), n), until = async (f, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await sleep(150); } return false; };
+  const /* pictures, not seconds; but where the processor has to draw, half a minute must do */
+    frames = (n) => ev((n) => new Promise((r) => { const t = performance.now(), f = () => (n-- > 0 && performance.now() - t < 30000 ? requestAnimationFrame(f) : r()); f(); }), n), until = async (f, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await sleep(150); } return false; };
   /** Leaves by itself or by a kick, and says how. */
   const gone = (ms = 20000) => new Promise((r) => { const p = app.process(); if (p.exitCode !== null) return r(p.exitCode); const t = setTimeout(() => { r('still there'); p.kill('SIGKILL'); }, ms); p.once('exit', (c, s) => { clearTimeout(t); r(c ?? s); }); });
   return { app, page, ms: Date.now() - t0, click, ev, win, shot, has, until, gone, frames };
@@ -66,6 +68,8 @@ if (has('--speed') || has('--tour')) {
     }
     ok('ten seasons and weathers are drawn, without one invalid number in them', !bad.length, bad.join(', ') || 'pictures in out/test');
   }
+  const all = readdirSync(OUT).filter((f) => f.endsWith('.png')).sort(), sheet = Buffer.from((await a.ev(async (L) => { const W = 640, c = document.createElement('canvas'), k = c.getContext('2d'), I = []; for (const [n, d] of L) { const i = new Image(); i.src = 'data:image/png;base64,' + d; await i.decode(); I.push([n, i]); } const H = 400; c.width = W * 2; c.height = Math.ceil(I.length / 2) * H; k.fillStyle = '#111'; k.fillRect(0, 0, c.width, c.height); k.font = '15px sans-serif'; I.forEach(([n, i], q) => { const x = (q % 2) * W, y = Math.floor(q / 2) * H, s = Math.min((W - 4) / i.width, (H - 24) / i.height); k.imageSmoothingQuality = 'high'; k.drawImage(i, x + 2, y + 2, i.width * s, i.height * s); k.fillStyle = '#ddd'; k.fillText(n, x + 6, y + H - 7); }); return c.toDataURL('image/jpeg', 0.8).split(',')[1]; }, all.map((f) => [f, readFileSync(join(OUT, f)).toString('base64')]))), 'base64');
+  writeFileSync(join(OUT, 'sheet.jpg'), sheet); if (has('--log-pictures')) { console.log('::group::sheet.jpg'); for (const l of sheet.toString('base64').match(/.{1,4000}/g)) console.log('#' + l); console.log('::endgroup::'); }
   end = a.gone(); await a.win((w) => { setTimeout(() => w.close(), 30); }); await end;
 }
 ok('nothing complains in the console', !errs.length, [...new Set(errs)].slice(0, 4).join(' // '));

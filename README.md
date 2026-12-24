@@ -19,12 +19,23 @@ All three are the same game. None of them needs the internet while you play.
 
 The app is not signed with a paid certificate from Apple or Microsoft, so your computer asks once whether you mean it.
 
-**Mac.** Open the downloaded file and drag the ranger's tower onto Applications. Open the app from there. macOS says that it could
-not check it: press *Done*. Then open System Settings, *Privacy & Security*, scroll down to *Security* and press *Open Anyway*.
-From then on it opens like any other app. (On macOS 14 and older: right-click the app, *Open*, *Open*.)
+**Mac**
 
-**Windows.** Start the downloaded file. If a blue window says that Windows protected your PC, press *More info*, then *Run
-anyway*. It installs for you alone, needs no administrator, starts by itself and leaves an icon on the desktop.
+1. Open the downloaded file and drag the ranger's tower onto *Applications*. Open the app from there.
+2. macOS says that it could not verify the app. Press *Done*, not *Move to Trash*.
+3. Open *System Settings*, *Privacy & Security*, scroll down to *Security* and press *Open Anyway* next to the app's name. macOS asks
+   once more, and for your password or your finger. From then on it opens like any other app.
+
+On macOS 14 and older a right-click on the app, *Open*, *Open* does the same.
+
+**Windows**
+
+1. Start the downloaded file. (If the browser hesitates to keep it, choose *Keep*.)
+2. If a blue window says that Windows protected your PC, press *More info*, then *Run anyway*.
+3. It installs for you alone, needs no administrator, starts by itself and leaves an icon on the desktop.
+
+Some new Windows 11 computers have *Smart App Control* switched on, which blocks every unsigned app and offers no way around it.
+There, the file for the browser is the way to play.
 
 ### In the app
 
