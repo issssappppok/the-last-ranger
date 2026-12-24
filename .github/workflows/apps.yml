@@ -80,7 +80,7 @@ jobs:
         include:
           - { on: 'macOS 26, Apple chip', runner: macos-26, app: Apple-Chip, more: '--speed --tour --log-pictures' }
           - { on: 'macOS 15, Apple chip', runner: macos-15, app: Apple-Chip, more: '--speed --tour --log-pictures' }
-          - { on: 'macOS 15, Intel chip', runner: macos-15-intel, app: Intel, more: '' }
+          - { on: 'macOS 15, Intel chip', runner: macos-15-intel, app: Intel, more: '--tour --quality=low --log-pictures' }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:

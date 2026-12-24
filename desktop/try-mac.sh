@@ -13,6 +13,8 @@ echo "  ok   the signature holds"
 set +e
 sudo spctl --global-enable 2> /dev/null || sudo spctl --master-enable 2> /dev/null; spctl --status
 xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;$(uuidgen)" "$app"; spctl --assess --type execute -vv "$app" 2>&1 | head -4
-(open "$app" 2>&1 | head -3) & sleep 14; screencapture -x "$pics/first_open.png"; pgrep -f "The Last Ranger.app/Contents/MacOS" > /dev/null && echo "it opened without asking" || echo "macOS asked first, as described on the front page"
+(open "$app" 2>&1 | head -3) & sleep 14; screencapture -x "$pics/first_open.png"
+sips -s format jpeg -s formatOptions 60 -Z 1100 "$pics/first_open.png" --out "$at.jpg" > /dev/null 2>&1 && { echo "::group::first_open.jpg"; base64 -i "$at.jpg" | fold -w 4000 | sed "s/^/#/"; echo; echo "::endgroup::"; rm -f "$at.jpg"; }
+pgrep -f "The Last Ranger.app/Contents/MacOS" > /dev/null && echo "it opened without asking" || echo "macOS asked first, as described on the front page"
 pkill -f "The Last Ranger.app/Contents/MacOS"; killall CoreServicesUIAgent 2> /dev/null
 sudo spctl --global-disable 2> /dev/null || sudo spctl --master-disable 2> /dev/null; xattr -dr com.apple.quarantine "$app"; exit 0
