@@ -51,8 +51,9 @@ jobs:
   mac:
     name: Mac app
     needs: game
-    runs-on: macos-15-intel
-    timeout-minutes: 30
+    # packs and plays on one machine: Mac machines are sometimes scarce
+    runs-on: macos-26
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -64,6 +65,14 @@ jobs:
         run: npm ci --no-audit --no-fund && npm run mac && ls -la out/*.dmg && shasum -a 256 out/*.dmg
       - uses: actions/upload-artifact@v7
         with: { name: app-mac, path: desktop/out/The-Last-Ranger-Mac.dmg, if-no-files-found: error, compression-level: 0 }
+      - name: Install as a player would, and look at the signature
+        run: bash desktop/try-mac.sh desktop/out/The-Last-Ranger-Mac.dmg
+      - name: Play
+        working-directory: desktop
+        run: node test.mjs "/Applications/The Last Ranger.app/Contents/MacOS/The Last Ranger" --speed --tour --log-pictures
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: pictures-macos-26, path: desktop/out/test }
 
   play-mac:
     name: Play on ${{ matrix.on }}
@@ -72,7 +81,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { on: 'macOS 26, Apple chip', runner: macos-26, more: '--speed --tour --log-pictures' }
           - { on: 'macOS 15, Apple chip', runner: macos-15, more: '--speed --tour --log-pictures' }
           - { on: 'macOS 15, Intel chip', runner: macos-15-intel, more: '' }
     runs-on: ${{ matrix.runner }}
@@ -147,7 +155,10 @@ jobs:
 
   release:
     name: Release
-    if: github.ref_type == 'tag'
+    # a failure anywhere stops it; only the further Macs may be missing, when there was no machine to be had
+    if: >-
+      always() && github.ref_type == 'tag' && needs.game.result == 'success' && needs.rules.result == 'success' && needs.mac.result == 'success'
+      && needs.windows.result == 'success' && needs.play-windows.result == 'success' && needs.play-mac.result != 'failure'
     needs: [game, rules, mac, windows, play-mac, play-windows]
     runs-on: ubuntu-latest
     permissions:

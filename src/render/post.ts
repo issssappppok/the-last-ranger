@@ -12,11 +12,11 @@ float hg(float c,float g){ float g2=g*g; return (1.-g2)/(12.566*pow(max(1.+g2-2.
 void main(){ float z=texture(uDepth,vUv).r; vec3 P=wpos(vUv,z), rd=P-uCam; float L=length(rd); rd/=L; L=min(L,uFog.w); float c=dot(rd,uKeyDir); float ph=hg(c,.72)*.62+hg(c,.12)*.5; ph*=.8; float j=fract(ign(gl_FragCoord.xy)+uEnv2.w*.618034); float T=1.,tp=0.; vec3 S=vec3(0.); float N=float(uSteps); vec3 amb=uFogCol*.9+uAmbUp*.05;
   for(int i=0;i<uSteps;i++){ float t=L*pow((float(i)+j)/N,1.65); float dt=t-tp; tp=t; vec3 p=uCam+rd*t; float h=texelFetch(uHgt,ivec2(clamp(p.xz+1024.,0.,2047.)),0).r; float ab=max(p.y-h,0.); float can=canopy(p.xz);
     float n=vn3(vec3(p.x*.03-uDrift.x,p.y*.06,p.z*.03-uDrift.y)); float lo=exp(-max(p.y-uFog.z,0.)/uFog.y); float d=uFog.x*(.32+1.5*lo*(.35+1.3*n)+1.35*exp(-ab*.22)*smoothstep(.2,.75,n)*lo); d*=smoothstep(uInd.w*.7,uInd.w+.01,t);
-    float sh=textureLod(uTSh,wuv(p.xz),0.).r; vec3 q=(uShM0*vec4(p,1.)).xyz; vec2 a=abs(q.xy-.5); if(max(a.x,a.y)<.49&&q.z<1.) sh*=textureLod(uSh0,q-vec3(0.,0.,.001),0.); else { q=(uShM1*vec4(p,1.)).xyz; a=abs(q.xy-.5); if(max(a.x,a.y)<.49&&q.z<1.) sh*=textureLod(uSh1,q-vec3(0.,0.,.002),0.); else sh*=1.-.72*can*exp(-ab*.05); }
+    float sh=textureLod(uTSh,wuv(p.xz),0.).r; vec3 q=(uShM0*vec4(p,1.)).xyz; vec2 a=abs(q.xy-.5); if(max(a.x,a.y)<.49&&q.z<1.) sh*=texture(uSh0,q-vec3(0.,0.,.001)); else { q=(uShM1*vec4(p,1.)).xyz; a=abs(q.xy-.5); if(max(a.x,a.y)<.49&&q.z<1.) sh*=texture(uSh1,q-vec3(0.,0.,.002)); else sh*=1.-.72*can*exp(-ab*.05); }
     vec3 I=uKeyCol*sh*ph*1.25+amb*mix(1.,.5,can*exp(-ab*.07))+vec3(.75,.85,1.)*uEnv2.z*.35;
     for(int k=0;k<4;k++){ float R=uLP[k].w; if(R<=0.) continue; vec3 e=uLP[k].xyz-p; float l2=dot(e,e); if(l2<R*R*1.7) I+=uLC[k]*.16/(.55+l2)*(1.-l2/(R*R*1.7)); }
     if(uSpP.w>0.){ vec3 e=p-uSpP.xyz; float l=length(e); float ca=dot(e/l,uSpD.xyz); I+=uSpC*.12*smoothstep(uSpD.w,1.,ca)/(1.+l*l*.02); }
-    float A=1.-exp(-d*dt); S+=T*A*I; T*=1.-A; }
+    float A=1.-exp(-d*dt); S+=T*A*I; T*=1.-A; if(T<.002) break; }
   if(T>1.-.0012) T=1.; gl_FragColor=vec4(S,T); }`;
 const COMP = COMMON + SKYFN + WP + /* glsl */`varying vec2 vUv; uniform sampler2D uScene,uVol; uniform vec2 uVPx; uniform vec4 uInd;
 float lin(float z){ return 1./max(1.0001-z,1e-5); }

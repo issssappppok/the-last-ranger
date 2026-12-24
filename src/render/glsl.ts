@@ -62,8 +62,10 @@ export const LIGHTING = /* glsl */`
 uniform highp sampler2DShadow uSh0, uSh1; uniform mat4 uShM0, uShM1;
 uniform vec4 uLP[4]; uniform vec3 uLC[4]; uniform vec4 uTrk[12]; uniform int uTrkN;
 uniform vec4 uSpP, uSpD; uniform vec3 uSpC;
+float shOne(highp sampler2DShadow m, vec3 c, float q, float a){ return texture(m,vec3(c.xy+vec2(cos(a),sin(a))*q,c.z)); }
+/* five steps out along a spiral, written out: Direct3D dislikes shadow lookups in a loop */
 float shTap(highp sampler2DShadow m, vec3 c, float r, float rot){
-  float s=0.; for(int i=0;i<5;i++){ float a=rot+float(i)*2.39996, q=sqrt((float(i)+.5)/5.)*r; s+=textureLod(m,vec3(c.xy+vec2(cos(a),sin(a))*q,c.z),0.); } return s*.2; }
+  return .2*(shOne(m,c,r*.316228,rot)+shOne(m,c,r*.547723,rot+2.39996)+shOne(m,c,r*.707107,rot+4.79992)+shOne(m,c,r*.83666,rot+7.19988)+shOne(m,c,r*.948683,rot+9.59984)); }
 float keyShadow(vec3 P, vec3 N, float soft){
   float ts=textureLod(uTSh,wuv(P.xz),0.).r; if(ts<.004) return 0.;
   float rot=6.2831*fract(ign(gl_FragCoord.xy)+uEnv2.w*.618034);
