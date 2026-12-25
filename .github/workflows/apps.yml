@@ -1,6 +1,6 @@
 name: Apps
 # Builds the game once, packs it into the app for Mac and the app for Windows, and then uses each of them on a real machine the way a
-# player would: install, start, play, close, open again. A tag like v1.0.1 makes a release of the files that went through all this.
+# player would: install, start, play, close, open again. A version number that has not been out yet then becomes a release of these files.
 on:
   push:
     branches: [main]
@@ -160,35 +160,65 @@ jobs:
 
   release:
     name: Release
-    # a failure anywhere stops it. Only the Macs may be missing, when GitHub had none free, or without a graphics chip; the release then says so
+    # On main every version number comes out once, as soon as everything before this has passed; raise it last. A tag like v1.0.1 does the
+    # same, and a release made by hand on GitHub, which brings its tag with it, gets its files here. Only the Macs may be missing, when
+    # GitHub had none free, or without a graphics chip; the release then says so.
     if: >-
-      always() && github.ref_type == 'tag' && needs.game.result == 'success' && needs.rules.result == 'success' && needs.mac.result == 'success'
-      && needs.windows.result == 'success' && needs.play-windows.result == 'success' && needs.play-mac.result != 'failure'
+      always() && (github.ref == 'refs/heads/main' || github.ref_type == 'tag') && needs.game.result == 'success' && needs.rules.result == 'success'
+      && needs.mac.result == 'success' && needs.windows.result == 'success' && needs.play-windows.result == 'success'
     needs: [game, rules, mac, windows, play-mac, play-windows]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
-      contents: write
+      contents: write # the release
+      actions: read # what became of the Macs
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
+      - name: Is there anything to release, and did no Mac fail
+        id: what
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            a="$(jq -r .version package.json)"; b="$(jq -r .version desktop/package.json)"; tag="v$b"
+            if [ "$a" != "$b" ]; then echo "::error::package.json says $a, desktop/package.json says $b"; exit 1; fi
+            code=0; git ls-remote --exit-code --tags origin "refs/tags/$tag" || code=$?
+            if [ $code -eq 0 ]; then echo "$tag is out already. The next release comes with the next version number."; exit 0; fi
+            if [ $code -ne 2 ]; then echo "::error::GitHub did not say whether $tag is out already"; exit 1; fi
+            # this job also runs when a newer push has stopped the others; then the newer one brings the release
+            git fetch -q --depth 1 origin main; code=0; git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- . ':!README.md' ':!docs' || code=$?
+            if [ $code -eq 1 ]; then echo "main has moved on. Its newest state brings $tag."; exit 0; fi
+            [ $code -eq 0 ]
+          fi
+          # needs.play-mac.result does not tell a Mac that failed from one that never came. The jobs do: what never came has no machine
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.name | startswith("Play on macOS"))
+            | "\(if (.runner_id // 0) == 0 then "never came" else .conclusion end): \(.name)"' | tee macs.txt
+          if [ ! -s macs.txt ]; then echo "::error::There is no word of the Macs"; exit 1; fi
+          if grep -qvE '^(never came|success): ' macs.txt; then echo "::error::The app did not get through its test on a Mac, so there is no release"; exit 1; fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v8
+        if: steps.what.outputs.tag
         with: { path: got }
       - name: The files, under names that stay the same
+        if: steps.what.outputs.tag
         env:
-          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.what.outputs.tag }}
           APPLE: ${{ needs.play-mac.outputs.apple26 }}${{ needs.play-mac.outputs.apple15 }}
           INTEL: ${{ needs.play-mac.outputs.intel }}
         run: |
           mkdir out; mv got/game/index.html out/the-last-ranger.html; mv got/app-mac/*.zip got/app-windows/*.exe out/; (cd out && sha256sum * | tee ../sums.txt)
-          { echo 'Before these files were put here, a test used them on real machines the way a player would: install, start, play, close, open again.'; echo
+          { echo 'Before these files were put here, a test was to use them on real machines the way a player would: install, start, play, close, open again. This is how far it went:'; echo
             echo '- **Windows**: played.'
             case "$APPLE" in *yes*) echo '- **Mac with an Apple chip**: played.';; *no*) echo '- **Mac with an Apple chip**: it opens. Playing could not be tried, that machine has no graphics chip.';; *) echo '- **Mac with an Apple chip**: not tried, GitHub had no such Mac free. If the app does not start, the browser file is the same game.';; esac
             case "$INTEL" in *yes*) echo '- **Mac with an Intel chip**: played.';; *no*) echo '- **Mac with an Intel chip**: it opens. Playing could not be tried, that machine has no graphics chip.';; *) echo '- **Mac with an Intel chip**: not tried, GitHub had no such Mac free. If the app does not start, the browser file is the same game.';; esac
           } > tried.md
           { cat desktop/release.md; echo; cat tried.md; echo; echo '```'; cat sums.txt; echo '```'; } > notes.md
-          # a release made by hand on GitHub brings the tag with it and waits here for its files
-          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" out/* --clobber
-            gh release edit "$GITHUB_REF_NAME" --title "The Last Ranger ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          if [ "$GITHUB_REF_TYPE" = tag ]; then from=(--verify-tag); else from=(--target "$GITHUB_SHA"); fi
+          # a release made by hand waits here for its files, and so does a draft that an earlier try left behind
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" out/* --clobber
+            gh release edit "$TAG" "${from[@]}" --draft=false --title "The Last Ranger ${TAG#v}" --notes-file notes.md
           else
-            gh release create "$GITHUB_REF_NAME" out/* --title "The Last Ranger ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag
+            gh release create "$TAG" out/* "${from[@]}" --title "The Last Ranger ${TAG#v}" --notes-file notes.md
           fi

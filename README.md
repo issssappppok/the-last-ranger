@@ -124,8 +124,9 @@ npm run win        # on Windows: out/The-Last-Ranger-Windows.exe
 npm test           # plays the app: start, full screen, save, close, open again
 ```
 
-`.github/workflows/apps.yml` does all of this on GitHub's own Mac and Windows machines whenever something is pushed, and makes a
-release when a tag like `v1.0.1` is pushed.
+`.github/workflows/apps.yml` does all of this on GitHub's own Mac and Windows machines whenever something is pushed. When everything has
+passed and the version number (in `package.json` and `desktop/package.json`) has not been out yet, it makes the release by itself, so
+raise the number last.
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it is put together, without spoilers. Everything you see and hear is
 made by code; the only library in the game is [three.js](https://threejs.org) (MIT licence).
